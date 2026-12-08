@@ -76,6 +76,201 @@ Function EnumInvalidatePageProc stdcall(ByVal hWndChild As HWND, ByVal lParam As
   Return TRUE
 End Function
 
+Function PlacesBarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemovePropW(hWnd, WStr("PlacesHot"))
+    RemoveWindowSubclass(hWnd, @PlacesBarSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
+  If bDarkModeActive Then
+    Select Case uMsg
+      Case WM_ERASEBKGND
+        Dim As RECT rc
+        GetClientRect(hWnd, @rc)
+        Dim As HBRUSH hbr = CreateSolidBrush(&h252525)
+        FillRect(Cast(HDC, wParam), @rc, hbr)
+        DeleteObject(hbr)
+        Return 1
+
+      Case WM_NCPAINT, WM_NCACTIVATE
+        Dim As LRESULT lRes = DefSubclassProc(hWnd, uMsg, wParam, lParam)
+        Dim As HDC hdc = GetWindowDC(hWnd)
+        If hdc Then
+          Dim As RECT rc
+          GetWindowRect(hWnd, @rc)
+          Dim As Integer w = rc.right - rc.left
+          Dim As Integer h = rc.bottom - rc.top
+          Dim As LONG exStyle = GetWindowLongW(hWnd, GWL_EXSTYLE)
+          Dim As Integer cx = 0, cy = 0
+          If (exStyle And WS_EX_CLIENTEDGE) Then
+            cx = GetSystemMetrics(SM_CXEDGE)
+            cy = GetSystemMetrics(SM_CYEDGE)
+          ElseIf (GetWindowLongW(hWnd, GWL_STYLE) And WS_BORDER) Then
+            cx = GetSystemMetrics(SM_CXBORDER)
+            cy = GetSystemMetrics(SM_CYBORDER)
+          End If
+          If cx > 0 AndAlso cy > 0 Then
+            Dim As HBRUSH hbrBg = CreateSolidBrush(&h252525)
+            Dim As RECT rLeft = Type(0, 0, cx, h)
+            Dim As RECT rTop = Type(0, 0, w, cy)
+            Dim As RECT rRight = Type(w - cx, 0, w, h)
+            Dim As RECT rBottom = Type(0, h - cy, w, h)
+            FillRect(hdc, @rLeft, hbrBg)
+            FillRect(hdc, @rTop, hbrBg)
+            FillRect(hdc, @rRight, hbrBg)
+            FillRect(hdc, @rBottom, hbrBg)
+            DeleteObject(hbrBg)
+
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As RECT rBLeft = Type(0, 0, 1, h)
+            Dim As RECT rBTop = Type(0, 0, w, 1)
+            Dim As RECT rBRight = Type(w - 1, 0, w, h)
+            Dim As RECT rBBottom = Type(0, h - 1, w, h)
+            FillRect(hdc, @rBLeft, hbrBorder)
+            FillRect(hdc, @rBTop, hbrBorder)
+            FillRect(hdc, @rBRight, hbrBorder)
+            FillRect(hdc, @rBBottom, hbrBorder)
+            DeleteObject(hbrBorder)
+          End If
+          ReleaseDC(hWnd, hdc)
+        End If
+        Return lRes
+
+      Case WM_MOUSEMOVE
+        Dim As LRESULT lRes = DefSubclassProc(hWnd, uMsg, wParam, lParam)
+        Dim As Integer hotItem = SendMessageW(hWnd, TB_GETHOTITEM, 0, 0)
+        Dim As Integer oldHot = Cast(Integer, GetPropW(hWnd, WStr("PlacesHot"))) - 1
+        If hotItem <> oldHot Then
+          SetPropW(hWnd, WStr("PlacesHot"), Cast(HANDLE, hotItem + 1))
+          InvalidateRect(hWnd, NULL, FALSE)
+          Dim As TRACKMOUSEEVENT tme
+          tme.cbSize = SizeOf(TRACKMOUSEEVENT)
+          tme.dwFlags = TME_LEAVE
+          tme.hwndTrack = hWnd
+          TrackMouseEvent(@tme)
+        End If
+        Return lRes
+
+      Case WM_MOUSELEAVE
+        RemovePropW(hWnd, WStr("PlacesHot"))
+        InvalidateRect(hWnd, NULL, FALSE)
+
+      Case WM_PAINT
+        Dim As PAINTSTRUCT ps
+        Dim As HDC hDC = BeginPaint(hWnd, @ps)
+        Dim As RECT rcClient
+        GetClientRect(hWnd, @rcClient)
+
+        Dim As HDC hdcMem = CreateCompatibleDC(hDC)
+        Dim As HBITMAP hbm = CreateCompatibleBitmap(hDC, rcClient.right - rcClient.left, rcClient.bottom - rcClient.top)
+        Dim As HBITMAP ohbm = Cast(HBITMAP, SelectObject(hdcMem, hbm))
+
+        Dim As HBRUSH hbrBg = CreateSolidBrush(&h252525)
+        FillRect(hdcMem, @rcClient, hbrBg)
+        DeleteObject(hbrBg)
+
+        Dim As Integer btnCount = SendMessageW(hWnd, TB_BUTTONCOUNT, 0, 0)
+        Dim As Integer hotItem = SendMessageW(hWnd, TB_GETHOTITEM, 0, 0)
+        Dim As Any Ptr hIL = Cast(Any Ptr, SendMessageW(hWnd, TB_GETIMAGELIST, 0, 0))
+
+        Dim As HFONT hFont = Cast(HFONT, SendMessageW(hWnd, WM_GETFONT, 0, 0))
+        Dim As HFONT oldFont = NULL
+        If hFont Then oldFont = Cast(HFONT, SelectObject(hdcMem, hFont))
+        SetBkMode(hdcMem, TRANSPARENT)
+
+        Dim As Integer iconW = GetSystemMetrics(SM_CXICON)
+        Dim As Integer iconH = GetSystemMetrics(SM_CYICON)
+
+        For i As Integer = 0 To btnCount - 1
+          Dim As TBBUTTON tbb
+          If SendMessageW(hWnd, TB_GETBUTTON, i, Cast(LPARAM, @tbb)) Then
+            If (tbb.fsState And TBSTATE_HIDDEN) = 0 Then
+              Dim As RECT rcBtn
+              If SendMessageW(hWnd, TB_GETITEMRECT, i, Cast(LPARAM, @rcBtn)) Then
+                Dim As Boolean isChecked = ((tbb.fsState And TBSTATE_CHECKED) <> 0)
+                Dim As Boolean isPressed = ((tbb.fsState And TBSTATE_PRESSED) <> 0)
+                Dim As Boolean isHot = (i = hotItem)
+
+                If isPressed OrElse isChecked OrElse isHot Then
+                  Dim As COLORREF btnBg = &h3D3D3D
+                  If isPressed Then
+                    btnBg = &h4A4A4A
+                  ElseIf isChecked Then
+                    btnBg = &h333333
+                  End If
+                  Dim As RECT rcFill = rcBtn
+                  InflateRect(@rcFill, -2, -2)
+                  Dim As HBRUSH hbrItem = CreateSolidBrush(btnBg)
+                  FillRect(hdcMem, @rcFill, hbrItem)
+                  DeleteObject(hbrItem)
+
+                  Dim As HPEN hPen = CreatePen(PS_SOLID, 1, &h555555)
+                  Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdcMem, hPen))
+                  Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hdcMem, GetStockObject(NULL_BRUSH)))
+                  Rectangle(hdcMem, rcFill.left, rcFill.top, rcFill.right, rcFill.bottom)
+                  SelectObject(hdcMem, oldPen)
+                  SelectObject(hdcMem, oldBrush)
+                  DeleteObject(hPen)
+                End If
+
+                Dim As Integer btnH = rcBtn.bottom - rcBtn.top
+                Dim As Integer useW = IIf(btnH < 40, GetSystemMetrics(SM_CXSMICON), iconW)
+                Dim As Integer useH = IIf(btnH < 40, GetSystemMetrics(SM_CYSMICON), iconH)
+                Dim As Integer iconX = rcBtn.left + (rcBtn.right - rcBtn.left - useW) \ 2
+                Dim As Integer iconY = rcBtn.top + 6
+
+                If hIL <> NULL AndAlso _ImageList_Draw <> NULL Then
+                  _ImageList_Draw(hIL, tbb.iBitmap, hdcMem, iconX, iconY, ILD_TRANSPARENT)
+                End If
+
+                Dim As WChar textBuf(255)
+                textBuf(0) = 0
+                Dim As Integer textLen = SendMessageW(hWnd, TB_GETBUTTONTEXTW, tbb.idCommand, Cast(LPARAM, @textBuf(0)))
+                If textLen > 0 Then
+                  Dim As RECT rcText = rcBtn
+                  rcText.top = iconY + useH + 3
+                  rcText.left += 2
+                  rcText.right -= 2
+                  SetTextColor(hdcMem, IIf(isChecked OrElse isHot, &hFFFFFF, &hE0E0E0))
+                  DrawTextW(hdcMem, @textBuf(0), -1, @rcText, DT_CENTER Or DT_WORDBREAK Or DT_NOPREFIX)
+                End If
+              End If
+            End If
+          End If
+        Next
+
+        If oldFont Then SelectObject(hdcMem, oldFont)
+        BitBlt(hDC, rcClient.left, rcClient.top, rcClient.right - rcClient.left, rcClient.bottom - rcClient.top, hdcMem, 0, 0, SRCCOPY)
+        SelectObject(hdcMem, ohbm)
+        DeleteObject(hbm)
+        DeleteDC(hdcMem)
+        EndPaint(hWnd, @ps)
+        Return 0
+    End Select
+  End If
+  Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+End Function
+
+Function IsMessageBoxDialog(ByVal hWnd As HWND) As WINBOOL
+  If (GetWindowLongW(hWnd, GWL_STYLE) And WS_CHILD) <> 0 Then Return FALSE
+  If GetDlgItem(hWnd, 720) <> NULL OrElse GetDlgItem(hWnd, 1073) <> NULL Then Return FALSE
+  If GetDlgItem(hWnd, 1120) <> NULL Then Return FALSE
+  If GetDlgItem(hWnd, &hFFFF) = NULL AndAlso GetDlgItem(hWnd, &h0014) = NULL Then Return FALSE
+
+  Dim As HWND hChild = GetWindow(hWnd, GW_CHILD)
+  If hChild = NULL Then Return FALSE
+  Dim As WChar szClass(63)
+  While hChild <> NULL
+    GetClassNameW(hChild, @szClass(0), 64)
+    If lstrcmpiW(@szClass(0), WStr("Button")) <> 0 AndAlso lstrcmpiW(@szClass(0), WStr("Static")) <> 0 Then
+      Return FALSE
+    End If
+    hChild = GetWindow(hChild, GW_HWNDNEXT)
+  Wend
+  Return TRUE
+End Function
+
 Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
   Dim As WChar className(63)
   GetClassNameW(hWndChild, @className(0), 64)
@@ -85,6 +280,7 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
       Dim As WNDPROC oldProc = Cast(WNDPROC, SetWindowLongPtrW(hWndChild, GWLP_WNDPROC, Cast(LONG_PTR, @DialogProcHook)))
       If oldProc <> NULL Then
         SetPropW(hWndChild, WStr("OldDlgProc"), Cast(HANDLE, oldProc))
+        InvalidateRect(hWndChild, NULL, TRUE)
       End If
     End If
   End If
@@ -121,6 +317,34 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
       _AllowDarkModeForWindow(hWndChild, TRUE)
     End If
     SetWindowSubclass(hWndChild, @EditSubclassProc, 107, 0)
+  End If
+
+  If lstrcmpiW(@className(0), WStr("AkelEditW")) = 0 OrElse _
+     lstrcmpiW(@className(0), WStr("AkelEditA")) = 0 OrElse _
+     lstrcmpiW(@className(0), WStr("RichEdit20W")) = 0 OrElse _
+     lstrcmpiW(@className(0), WStr("RichEdit20A")) = 0 Then
+    ApplyThemeToEditWindow(hWndChild, TRUE)
+  End If
+
+  If lstrcmpiW(@className(0), WStr("ComboBoxEx32")) = 0 Then
+    If _SetWindowTheme Then
+      _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+    End If
+    If _AllowDarkModeForWindow Then
+      _AllowDarkModeForWindow(hWndChild, TRUE)
+    End If
+    SetWindowSubclass(hWndChild, @ComboBoxExSubclassProc, 115, 0)
+  End If
+
+  If lstrcmpiW(@className(0), WStr("ToolbarWindow32")) = 0 AndAlso ctrlId = 1184 Then
+    If _SetWindowTheme Then
+      _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+    End If
+    If _AllowDarkModeForWindow Then
+      _AllowDarkModeForWindow(hWndChild, TRUE)
+    End If
+    SetWindowSubclass(hWndChild, @PlacesBarSubclassProc, 114, 0)
+    InvalidateRect(hWndChild, NULL, TRUE)
   End If
 
   If lstrcmpiW(@className(0), WStr("ComboBox")) = 0 Then
@@ -189,6 +413,26 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
   Return TRUE
 End Function
 
+Function GetFontSampleRect(ByVal hWnd As HWND, ByVal pRc As RECT Ptr) As WINBOOL
+  Dim As HWND hGroup = GetDlgItem(hWnd, 1073)
+  Dim As HWND hFontBox = GetDlgItem(hWnd, 1136)
+  If hGroup = NULL OrElse hFontBox = NULL Then Return FALSE
+
+  Dim As HWND hRct = GetDlgItem(hWnd, 1092)
+  If hRct <> NULL Then
+    GetWindowRect(hRct, pRc)
+    MapWindowPoints(NULL, hWnd, Cast(POINT Ptr, pRc), 2)
+  Else
+    GetWindowRect(hGroup, pRc)
+    MapWindowPoints(NULL, hWnd, Cast(POINT Ptr, pRc), 2)
+    pRc->left += 8
+    pRc->top += 18
+    pRc->right -= 8
+    pRc->bottom -= 8
+  End If
+  Return TRUE
+End Function
+
 Extern "windows"
 Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
   Dim As WNDPROC oldProc = Cast(WNDPROC, GetPropW(hWnd, WStr("OldDlgProc")))
@@ -200,18 +444,64 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
         If wParam = 1001 Then
           KillTimer(hWnd, 1001)
           EnumChildWindows(hWnd, Cast(WNDENUMPROC, @EnumDlgChildProc), 0)
-          InvalidateRect(hWnd, NULL, TRUE)
+          RedrawWindow(hWnd, NULL, NULL, RDW_ERASE Or RDW_INVALIDATE Or RDW_ALLCHILDREN)
           Return 0
         End If
 
       Case WM_ERASEBKGND
         Dim As RECT rc
         GetClientRect(hWnd, @rc)
-        FillRect(Cast(HDC, wParam), @rc, g_hbrDark)
+        Dim As HDC hEraseDC = Cast(HDC, wParam)
+        Dim As RECT rcSample
+        If GetFontSampleRect(hWnd, @rcSample) Then
+          ExcludeClipRect(hEraseDC, rcSample.left, rcSample.top, rcSample.right, rcSample.bottom)
+        End If
+        FillRect(hEraseDC, @rc, g_hbrDark)
         Return 1
 
       Case WM_PAINT
+        Dim As RECT rcSample
+        Dim As WINBOOL sampleDirty = FALSE
+        If GetFontSampleRect(hWnd, @rcSample) Then
+          Dim As RECT rcUpdate, rcHit
+          If GetUpdateRect(hWnd, @rcUpdate, FALSE) <> 0 Then
+            If IntersectRect(@rcHit, @rcUpdate, @rcSample) <> 0 Then
+              sampleDirty = TRUE
+              Dim As HDC hPreDC = GetDC(hWnd)
+              If hPreDC <> NULL Then
+                FillRect(hPreDC, @rcSample, Cast(HBRUSH, GetStockObject(WHITE_BRUSH)))
+                ReleaseDC(hWnd, hPreDC)
+              End If
+            End If
+          End If
+        End If
+
         Dim As LRESULT lRes = CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
+
+        Dim As WINBOOL isFileDlg = (GetDlgItem(hWnd, 1120) <> NULL AndAlso (GetDlgItem(hWnd, 1148) <> NULL OrElse GetDlgItem(hWnd, 1152) <> NULL))
+        If isFileDlg OrElse IsMessageBoxDialog(hWnd) Then
+          Dim As HDC hDC = GetDC(hWnd)
+          If hDC <> NULL Then
+            Dim As RECT rcClient
+            GetClientRect(hWnd, @rcClient)
+            Dim As HRGN hRgn = CreateRectRgnIndirect(@rcClient)
+            Dim As HWND hChild = GetWindow(hWnd, GW_CHILD)
+            While hChild <> NULL
+              If IsWindowVisible(hChild) Then
+                Dim As RECT rcChild
+                GetWindowRect(hChild, @rcChild)
+                MapWindowPoints(NULL, hWnd, Cast(POINT Ptr, @rcChild), 2)
+                Dim As HRGN hChildRgn = CreateRectRgnIndirect(@rcChild)
+                CombineRgn(hRgn, hRgn, hChildRgn, RGN_DIFF)
+                DeleteObject(hChildRgn)
+              End If
+              hChild = GetWindow(hChild, GW_HWNDNEXT)
+            Wend
+            FillRgn(hDC, hRgn, g_hbrDark)
+            DeleteObject(hRgn)
+            ReleaseDC(hWnd, hDC)
+          End If
+        End If
 
         Dim As HWND hBox1 = GetDlgItem(hWnd, 720)
         Dim As HWND hBox2 = GetDlgItem(hWnd, 721)
@@ -224,69 +514,75 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
           UpdateWindow(hBox2)
         End If
 
-        Dim As HWND hGroup = GetDlgItem(hWnd, 1073)
-        Dim As HWND hFontBox = GetDlgItem(hWnd, 1136)
-        If hGroup <> NULL AndAlso hFontBox <> NULL Then
-          Dim As HDC hDC = GetDC(hWnd)
-          If hDC <> NULL Then
-            Dim As RECT rcGroup
-            GetWindowRect(hGroup, @rcGroup)
-            Dim As POINT pt1 = Type(rcGroup.left, rcGroup.top)
-            ScreenToClient(hWnd, @pt1)
-            Dim As POINT pt2 = Type(rcGroup.right, rcGroup.bottom)
-            ScreenToClient(hWnd, @pt2)
+        If sampleDirty Then
+          Dim As Integer sw = rcSample.right - rcSample.left
+          Dim As Integer sh = rcSample.bottom - rcSample.top
+          If sw > 0 AndAlso sh > 0 Then
+            Dim As HDC hDC = GetDC(hWnd)
+            If hDC <> NULL Then
+              Dim As HDC hdcMem = CreateCompatibleDC(hDC)
+              Dim As BITMAPINFO bmi
+              bmi.bmiHeader.biSize = SizeOf(BITMAPINFOHEADER)
+              bmi.bmiHeader.biWidth = sw
+              bmi.bmiHeader.biHeight = -sh
+              bmi.bmiHeader.biPlanes = 1
+              bmi.bmiHeader.biBitCount = 32
+              bmi.bmiHeader.biCompression = BI_RGB
 
-            Dim As RECT rcSample
-            Dim As HWND hRct = GetDlgItem(hWnd, 1092)
-            If hRct <> NULL Then
-              GetWindowRect(hRct, @rcSample)
-              Dim As POINT p1 = Type(rcSample.left, rcSample.top)
-              ScreenToClient(hWnd, @p1)
-              Dim As POINT p2 = Type(rcSample.right, rcSample.bottom)
-              ScreenToClient(hWnd, @p2)
-              rcSample.left = p1.x
-              rcSample.top = p1.y
-              rcSample.right = p2.x
-              rcSample.bottom = p2.y
-            Else
-              rcSample.left = pt1.x + 8
-              rcSample.top = pt1.y + 18
-              rcSample.right = pt2.x - 8
-              rcSample.bottom = pt2.y - 8
+              Dim As Any Ptr pBits = NULL
+              Dim As HBITMAP hbm = CreateDIBSection(hDC, @bmi, DIB_RGB_COLORS, @pBits, NULL, 0)
+              If hbm <> NULL AndAlso pBits <> NULL Then
+                Dim As HBITMAP ohbm = Cast(HBITMAP, SelectObject(hdcMem, hbm))
+                BitBlt(hdcMem, 0, 0, sw, sh, hDC, rcSample.left, rcSample.top, SRCCOPY)
+                GdiFlush()
+
+                Dim As DWORD Ptr pxPtr = Cast(DWORD Ptr, pBits)
+                Dim As DWORD bgPx = pxPtr[0] And &h00FFFFFF
+                Dim As Integer nBgR = (bgPx Shr 16) And 255
+                Dim As Integer nBgG = (bgPx Shr 8) And 255
+                Dim As Integer nBgB = bgPx And 255
+                If nBgR < 16 Then nBgR = 255
+                If nBgG < 16 Then nBgG = 255
+                If nBgB < 16 Then nBgB = 255
+
+                Dim As Integer totalPx = sw * sh
+                For i As Integer = 0 To totalPx - 1
+                  Dim As DWORD c = pxPtr[i] And &h00FFFFFF
+                  If c = bgPx Then
+                    pxPtr[i] = &h002B2B2B
+                  Else
+                    Dim As Integer r = (c Shr 16) And 255
+                    Dim As Integer g = (c Shr 8) And 255
+                    Dim As Integer b = c And 255
+                    Dim As Integer nr = 43 + ((nBgR - r) * 181) \ nBgR
+                    Dim As Integer ng = 43 + ((nBgG - g) * 181) \ nBgG
+                    Dim As Integer nb = 43 + ((nBgB - b) * 181) \ nBgB
+                    If nr < 0 Then
+                      nr = 0
+                    ElseIf nr > 255 Then
+                      nr = 255
+                    End If
+                    If ng < 0 Then
+                      ng = 0
+                    ElseIf ng > 255 Then
+                      ng = 255
+                    End If
+                    If nb < 0 Then
+                      nb = 0
+                    ElseIf nb > 255 Then
+                      nb = 255
+                    End If
+                    pxPtr[i] = (Cast(DWORD, nr) Shl 16) Or (Cast(DWORD, ng) Shl 8) Or Cast(DWORD, nb)
+                  End If
+                Next
+
+                BitBlt(hDC, rcSample.left, rcSample.top, sw, sh, hdcMem, 0, 0, SRCCOPY)
+                SelectObject(hdcMem, ohbm)
+                DeleteObject(hbm)
+              End If
+              DeleteDC(hdcMem)
+              ReleaseDC(hWnd, hDC)
             End If
-
-            FillRect(hDC, @rcSample, g_hbrDark)
-
-            Dim As HPEN hPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
-            Dim As HPEN oldPen = Cast(HPEN, SelectObject(hDC, hPen))
-            Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hDC, GetStockObject(NULL_BRUSH)))
-            Rectangle(hDC, rcSample.left, rcSample.top, rcSample.right, rcSample.bottom)
-            SelectObject(hDC, oldPen)
-            SelectObject(hDC, oldBrush)
-            DeleteObject(hPen)
-
-            Dim As HWND hFontHolder = GetDlgItem(hWnd, 1093)
-            If hFontHolder = NULL Then hFontHolder = hGroup
-
-            Dim As HFONT hFont = Cast(HFONT, SendMessageW(hFontHolder, WM_GETFONT, 0, 0))
-            Dim As HFONT oldFont = NULL
-            If hFont Then oldFont = Cast(HFONT, SelectObject(hDC, hFont))
-
-            Dim As WChar textBuf(255)
-            textBuf(0) = 0
-            If hFontHolder <> hGroup Then
-              GetWindowTextW(hFontHolder, @textBuf(0), 255)
-            End If
-            If textBuf(0) = 0 Then
-              lstrcpyW(@textBuf(0), WStr("AaBbYyZz"))
-            End If
-
-            SetBkMode(hDC, TRANSPARENT)
-            SetTextColor(hDC, &hE0E0E0)
-            DrawTextW(hDC, @textBuf(0), -1, @rcSample, DT_CENTER Or DT_VCENTER Or DT_SINGLELINE)
-
-            If oldFont Then SelectObject(hDC, oldFont)
-            ReleaseDC(hWnd, hDC)
           End If
         End If
 
@@ -411,9 +707,9 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
         Dim As WORD notifyCode = HIWORD(wParam)
         Dim As WORD ctrlId = LOWORD(wParam)
         If notifyCode = CBN_SELCHANGE OrElse notifyCode = LBN_SELCHANGE OrElse notifyCode = EN_CHANGE Then
-          Dim As HWND hGroup = GetDlgItem(hWnd, 1073)
-          If hGroup <> NULL Then
-            InvalidateRect(hWnd, NULL, FALSE)
+          Dim As RECT rcSample
+          If GetFontSampleRect(hWnd, @rcSample) Then
+            InvalidateRect(hWnd, @rcSample, FALSE)
           End If
         End If
         If ctrlId = 712 Then
@@ -456,11 +752,66 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
         If pdis->CtlType = ODT_BUTTON Then
           Dim As LRESULT lRes = CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
 
-          Dim As Integer cx = (pdis->rcItem.left + pdis->rcItem.right) \ 2
-          Dim As Integer cy = (pdis->rcItem.top + pdis->rcItem.bottom) \ 2
+          Dim As RECT rc = pdis->rcItem
+          Dim As Integer w = rc.right - rc.left
+          Dim As Integer h = rc.bottom - rc.top
+          Dim As Integer cx = (rc.left + rc.right) \ 2
+          Dim As Integer cy = (rc.top + rc.bottom) \ 2
           Dim As COLORREF boxColor = GetPixel(pdis->hDC, cx, cy)
 
-          Dim As RECT rc = pdis->rcItem
+          Dim As Boolean isArrowBtn = (pdis->CtlID = 2505)
+          If Not isArrowBtn AndAlso w > 4 AndAlso h > 4 AndAlso w <= 36 AndAlso h <= 36 Then
+            For yy As Integer = rc.top + 2 To rc.bottom - 3
+              For xx As Integer = rc.left + 2 To rc.right - 3
+                If GetPixel(pdis->hDC, xx, yy) <> boxColor Then
+                  isArrowBtn = True
+                  Exit For
+                End If
+              Next xx
+              If isArrowBtn Then Exit For
+            Next yy
+          End If
+
+          If isArrowBtn Then
+            Dim As Boolean isSelected = ((pdis->itemState And ODS_SELECTED) <> 0)
+            Dim As Boolean isDisabled = ((pdis->itemState And ODS_DISABLED) <> 0)
+            Dim As COLORREF bgClr = IIf(isSelected, &h4A4A4A, &h333333)
+            Dim As COLORREF fgClr = IIf(isDisabled, &h777777, &hE0E0E0)
+
+            For yy As Integer = rc.top + 2 To rc.bottom - 3
+              For xx As Integer = rc.left + 2 To rc.right - 3
+                Dim As COLORREF px = GetPixel(pdis->hDC, xx, yy)
+                Dim As Integer r = px And 255
+                Dim As Integer g = (px Shr 8) And 255
+                Dim As Integer b = (px Shr 16) And 255
+                If r < 96 AndAlso g < 96 AndAlso b < 96 Then
+                  SetPixel(pdis->hDC, xx, yy, fgClr)
+                Else
+                  SetPixel(pdis->hDC, xx, yy, bgClr)
+                End If
+              Next xx
+            Next yy
+
+            Dim As HBRUSH hbrBg = CreateSolidBrush(bgClr)
+            Dim As RECT rL = Type(rc.left, rc.top, rc.left + 2, rc.bottom)
+            Dim As RECT rT = Type(rc.left, rc.top, rc.right, rc.top + 2)
+            Dim As RECT rR = Type(rc.right - 2, rc.top, rc.right, rc.bottom)
+            Dim As RECT rB = Type(rc.left, rc.bottom - 2, rc.right, rc.bottom)
+            FillRect(pdis->hDC, @rL, hbrBg)
+            FillRect(pdis->hDC, @rT, hbrBg)
+            FillRect(pdis->hDC, @rR, hbrBg)
+            FillRect(pdis->hDC, @rB, hbrBg)
+            DeleteObject(hbrBg)
+
+            Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+            Dim As HPEN oldPen = Cast(HPEN, SelectObject(pdis->hDC, hBorderPen))
+            Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(pdis->hDC, GetStockObject(NULL_BRUSH)))
+            Rectangle(pdis->hDC, rc.left, rc.top, rc.right, rc.bottom)
+            SelectObject(pdis->hDC, oldPen)
+            SelectObject(pdis->hDC, oldBrush)
+            DeleteObject(hBorderPen)
+            Return lRes
+          End If
 
           Dim As HBRUSH hbrColor = CreateSolidBrush(boxColor)
           FillRect(pdis->hDC, @rc, hbrColor)
@@ -636,11 +987,12 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
 
         Return lRes
 
-      Case WM_DESTROY
-        SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, oldProc))
-        RemovePropW(hWnd, WStr("OldDlgProc"))
-        Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
     End Select
+  End If
+
+  If uMsg = WM_DESTROY Then
+    SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, oldProc))
+    RemovePropW(hWnd, WStr("OldDlgProc"))
   End If
 
   Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)

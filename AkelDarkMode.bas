@@ -9,6 +9,7 @@
 #include once "Src\SystemAPI.bas"
 #include once "Src\TabControl.bas"
 #include once "Src\StatusBar.bas"
+#include once "Src\ToolBar.bas"
 #include once "Src\MainMenu.bas"
 #include once "Src\Button.bas"
 #include once "Src\ComboBox.bas"
@@ -42,8 +43,9 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
   If lpMainProcData <> NULL Then
     bDarkModeActive = FALSE
     UnhookDialogs()
-    UnhookTabControl()
-    UnhookStatusBar()
+    UnhookTabControl(TRUE)
+    UnhookStatusBar(TRUE)
+    UnhookToolbars(hMainWndGlobal, TRUE)
     RefreshTitleBarThemeColor(hMainWndGlobal, bDarkModeActive)
     RefreshAllEditWindowsTheme(hMainWndGlobal)
     SendMessageW(hMainWndGlobal, AKD_SETMAINPROC, 0, Cast(LPARAM, @lpMainProcData))
@@ -72,6 +74,7 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
     HookDialogs()
     HookTabControl(hMainWndGlobal)
     HookStatusBar(hMainWndGlobal)
+    HookToolbars(hMainWndGlobal)
     RefreshTitleBarThemeColor(hMainWndGlobal, bDarkModeActive)
     RefreshAllEditWindowsTheme(hMainWndGlobal)
     pd->nUnload = UD_NONUNLOAD_ACTIVE

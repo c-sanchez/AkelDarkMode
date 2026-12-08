@@ -1,4 +1,11 @@
 Function UpDownSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemovePropW(hWnd, WStr("BtnHot"))
+    RemovePropW(hWnd, WStr("BtnDown"))
+    RemoveWindowSubclass(hWnd, @UpDownSubclassProc, 110)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Dim As LONG style = GetWindowLongW(hWnd, GWL_STYLE)
     Dim As Boolean isHorz = ((style And UDS_HORZ) <> 0)
@@ -161,11 +168,6 @@ Function UpDownSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
       Case WM_LBUTTONUP
         RemovePropW(hWnd, WStr("BtnDown"))
 
-      Case WM_NCDESTROY
-        RemovePropW(hWnd, WStr("BtnHot"))
-        RemovePropW(hWnd, WStr("BtnDown"))
-        RemoveWindowSubclass(hWnd, @UpDownSubclassProc, 110)
-        Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
     End Select
 
     Select Case uMsg

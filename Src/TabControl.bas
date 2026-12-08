@@ -16,6 +16,18 @@ End Function
 
 Extern "windows"
 Function NewTabProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    Dim As WNDPROC oldProc = lpOldTabProc
+    hTabGlobal = NULL
+    lpOldTabProc = NULL
+    g_hoverTab = -1
+    If oldProc <> NULL Then
+      SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, oldProc))
+      Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
+    End If
+    Return DefWindowProcW(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_ERASEBKGND
@@ -184,11 +196,13 @@ Sub HookTabControl(ByVal hWndMain As HWND)
   End If
 End Sub
 
-Sub UnhookTabControl()
+Sub UnhookTabControl(ByVal bRedraw As WINBOOL)
   If hTabGlobal <> NULL AndAlso IsWindow(hTabGlobal) AndAlso lpOldTabProc <> NULL Then
     SetWindowLongPtrW(hTabGlobal, GWLP_WNDPROC, Cast(LONG_PTR, lpOldTabProc))
-    InvalidateRect(hTabGlobal, NULL, TRUE)
-    UpdateWindow(hTabGlobal)
+    If bRedraw Then
+      InvalidateRect(hTabGlobal, NULL, TRUE)
+      UpdateWindow(hTabGlobal)
+    End If
   End If
   hTabGlobal = NULL
   lpOldTabProc = NULL

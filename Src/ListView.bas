@@ -1,4 +1,9 @@
 Function ListViewSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @ListViewSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_NCPAINT, WM_NCACTIVATE
@@ -76,8 +81,6 @@ Function ListViewSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
       Case WM_HSCROLL, WM_VSCROLL, WM_MOUSEWHEEL, WM_KEYDOWN
         InvalidateRect(hWnd, NULL, FALSE)
 
-      Case WM_NCDESTROY
-        RemoveWindowSubclass(hWnd, @ListViewSubclassProc, uIdSubclass)
     End Select
   End If
   Return DefSubclassProc(hWnd, uMsg, wParam, lParam)

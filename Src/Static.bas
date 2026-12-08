@@ -70,6 +70,11 @@ Sub InitColorTables()
 End Sub
 
 Function SampleBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @SampleBoxSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_ERASEBKGND
@@ -123,14 +128,17 @@ Function SampleBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
         EndPaint(hWnd, @ps)
         Return 0
         
-      Case WM_NCDESTROY
-        RemoveWindowSubclass(hWnd, @SampleBoxSubclassProc, uIdSubclass)
     End Select
   End If
   Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
 End Function
 
 Function StaticSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @StaticSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_ERASEBKGND
@@ -154,14 +162,17 @@ Function StaticSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
         EndPaint(hWnd, @ps)
         Return 0
         
-      Case WM_NCDESTROY
-        RemoveWindowSubclass(hWnd, @StaticSubclassProc, uIdSubclass)
     End Select
   End If
   Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
 End Function
 
 Function ColorSwatchSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @ColorSwatchSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     InitColorTables()
     
@@ -354,8 +365,6 @@ Function ColorSwatchSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal w
         End If
         Return lRes
         
-      Case WM_NCDESTROY
-        RemoveWindowSubclass(hWnd, @ColorSwatchSubclassProc, uIdSubclass)
     End Select
   End If
   Return DefSubclassProc(hWnd, uMsg, wParam, lParam)

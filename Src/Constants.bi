@@ -211,3 +211,138 @@
 #ifndef UDS_HORZ
   Const UDS_HORZ = &h0040
 #endif
+#ifndef EM_SETBKGNDCOLOR
+  Const EM_SETBKGNDCOLOR = (WM_USER + 67)
+#endif
+#ifndef TB_GETBUTTON
+  Const TB_GETBUTTON = (WM_USER + 23)
+#endif
+#ifndef TB_BUTTONCOUNT
+  Const TB_BUTTONCOUNT = (WM_USER + 24)
+#endif
+#ifndef TB_GETITEMRECT
+  Const TB_GETITEMRECT = (WM_USER + 29)
+#endif
+#ifndef TB_GETIMAGELIST
+  Const TB_GETIMAGELIST = (WM_USER + 49)
+#endif
+#ifndef TB_GETHOTITEM
+  Const TB_GETHOTITEM = (WM_USER + 71)
+#endif
+#ifndef TB_GETBUTTONTEXTW
+  Const TB_GETBUTTONTEXTW = (WM_USER + 75)
+#endif
+#ifndef TBSTATE_CHECKED
+  Const TBSTATE_CHECKED = &h01
+#endif
+#ifndef TBSTATE_PRESSED
+  Const TBSTATE_PRESSED = &h02
+#endif
+#ifndef TBSTATE_HIDDEN
+  Const TBSTATE_HIDDEN = &h08
+#endif
+#ifndef EM_SETCHARFORMAT
+  Const EM_SETCHARFORMAT = (WM_USER + 68)
+#endif
+#ifndef SCF_DEFAULT
+  Const SCF_DEFAULT = &h0000
+#endif
+#ifndef SCF_ALL
+  Const SCF_ALL = &h0004
+#endif
+#ifndef CFM_COLOR
+  Const CFM_COLOR = &h40000000
+#endif
+#ifndef CFE_AUTOCOLOR
+  Const CFE_AUTOCOLOR = &h40000000
+#endif
+#ifndef WM_PARENTNOTIFY
+  Const WM_PARENTNOTIFY = &h0210
+#endif
+#ifndef TB_COMMANDTOINDEX
+  Const TB_COMMANDTOINDEX = (WM_USER + 25)
+#endif
+#ifndef TBSTYLE_SEP
+  Const TBSTYLE_SEP = &h0001
+#endif
+#ifndef BTNS_DROPDOWN
+  Const BTNS_DROPDOWN = &h0008
+#endif
+#ifndef BTNS_WHOLEDROPDOWN
+  Const BTNS_WHOLEDROPDOWN = &h0080
+#endif
+#ifndef TBSTATE_WRAP
+  Const TBSTATE_WRAP = &h20
+#endif
+#ifndef CCS_NODIVIDER
+  Const CCS_NODIVIDER = &h00000040
+#endif
+#ifndef CCS_VERT
+  Const CCS_VERT = &h00000080
+#endif
+#ifndef CDIS_SELECTED
+  Const CDIS_SELECTED = &h0001
+#endif
+#ifndef CDIS_DISABLED
+  Const CDIS_DISABLED = &h0004
+#endif
+#ifndef CDIS_CHECKED
+  Const CDIS_CHECKED = &h0008
+#endif
+#ifndef CDIS_HOT
+  Const CDIS_HOT = &h0040
+#endif
+#ifndef CDRF_SKIPDEFAULT
+  Const CDRF_SKIPDEFAULT = &h00000004
+#endif
+#ifndef CDRF_NOTIFYPOSTPAINT
+  Const CDRF_NOTIFYPOSTPAINT = &h00000010
+#endif
+#ifndef CDRF_NOTIFYITEMDRAW
+  Const CDRF_NOTIFYITEMDRAW = &h00000020
+#endif
+#ifndef CDDS_ITEMPOSTPAINT
+  Const CDDS_ITEMPOSTPAINT = (CDDS_ITEM Or CDDS_POSTPAINT)
+#endif
+#ifndef TBCDRF_NOEDGES
+  Const TBCDRF_NOEDGES = &h00010000
+#endif
+#ifndef TBCDRF_NOETCHEDEFFECT
+  Const TBCDRF_NOETCHEDEFFECT = &h00100000
+#endif
+#ifndef TBCDRF_NOBACKGROUND
+  Const TBCDRF_NOBACKGROUND = &h00400000
+#endif
+#ifndef TBCDRF_USECDCOLORS
+  Const TBCDRF_USECDCOLORS = &h00800000
+#endif
+#ifndef AEM_GETCOLORS
+  Const AEM_GETCOLORS = (WM_USER + 2207)
+#endif
+#ifndef AEM_SETCOLORS
+  Const AEM_SETCOLORS = (WM_USER + 2208)
+#endif
+#ifndef AECLR_DEFAULT
+  Const AECLR_DEFAULT = &h00000001
+#endif
+#ifndef AECLR_CARET
+  Const AECLR_CARET = &h00000002
+#endif
+#ifndef AECLR_BASICTEXT
+  Const AECLR_BASICTEXT = &h00000004
+#endif
+#ifndef AECLR_BASICBK
+  Const AECLR_BASICBK = &h00000008
+#endif
+#ifndef AECLR_SELTEXT
+  Const AECLR_SELTEXT = &h00000010
+#endif
+#ifndef AECLR_SELBK
+  Const AECLR_SELBK = &h00000020
+#endif
+#ifndef AECLR_ACTIVELINETEXT
+  Const AECLR_ACTIVELINETEXT = &h00000040
+#endif
+#ifndef AECLR_ACTIVELINEBK
+  Const AECLR_ACTIVELINEBK = &h00000080
+#endif

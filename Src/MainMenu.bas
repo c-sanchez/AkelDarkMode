@@ -1,15 +1,61 @@
+Declare Sub UnhookDialogs()
+
+Sub CleanupDarkModeOnExit(ByVal hWnd As HWND)
+  bDarkModeActive = FALSE
+  UnhookDialogs()
+  UnhookTabControl(FALSE)
+  UnhookStatusBar(FALSE)
+  UnhookToolbars(hWnd, FALSE)
+  UnhookAllEditWindows(hWnd)
+  If g_hbrDark <> NULL Then
+    DeleteObject(g_hbrDark)
+    g_hbrDark = NULL
+  End If
+  If g_gdiplusToken <> 0 Then
+    GdiplusShutdown(g_gdiplusToken)
+    g_gdiplusToken = 0
+  End If
+End Sub
+
 Extern "windows"
 Function NewMainProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
+  If uMsg = AKDN_MAIN_ONFINISH OrElse uMsg = WM_DESTROY Then
+    Dim As WNDPROC nextProc = NULL
+    If lpMainProcData <> NULL Then
+      nextProc = lpMainProcData->NextProc
+    End If
+    CleanupDarkModeOnExit(hWnd)
+    If lpMainProcData <> NULL Then
+      SendMessageW(hWnd, AKD_SETMAINPROC, 0, Cast(LPARAM, @lpMainProcData))
+      lpMainProcData = NULL
+    End If
+    If nextProc <> NULL Then
+      Return nextProc(hWnd, uMsg, wParam, lParam)
+    End If
+    Return DefWindowProcW(hWnd, uMsg, wParam, lParam)
+  End If
+
   If uMsg = AKDN_MAIN_ONSTART_PRESHOW Then
     RefreshTitleBarThemeColor(hWnd, bDarkModeActive)
     HookTabControl(hWnd)
     HookStatusBar(hWnd)
+    HookToolbars(hWnd)
     RefreshAllEditWindowsTheme(hWnd)
+  End If
+
+  If uMsg = AKDN_MAIN_ONSTART_SHOW OrElse uMsg = AKDN_MAIN_ONSTART_FINISH Then
+    If bDarkModeActive Then
+      HookToolbars(hWnd)
+    End If
   End If
 
   If bDarkModeActive Then
     If uMsg = AKDN_EDIT_ONSTART Then
       ApplyThemeToEditWindow(Cast(HWND, wParam), TRUE)
+    End If
+
+    If uMsg = WM_PARENTNOTIFY AndAlso LOWORD(wParam) = WM_CREATE Then
+      HookToolbars(hWnd)
     End If
 
     If uMsg = WM_SIZE OrElse uMsg = WM_WINDOWPOSCHANGED Then
@@ -19,6 +65,7 @@ Function NewMainProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
       If hStatusGlobal = NULL OrElse IsWindow(hStatusGlobal) = FALSE Then
         HookStatusBar(hWnd)
       End If
+      HookToolbars(hWnd)
     End If
 
     If uMsg = WM_NCPAINT OrElse uMsg = WM_NCACTIVATE Then

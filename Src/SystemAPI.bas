@@ -25,6 +25,12 @@ Sub PaintMenuSeparatorLine(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
 End Sub
 
 Sub InitDarkModeAPIs()
+  Static As WINBOOL bInit = FALSE
+  If bInit Then
+    Exit Sub
+  End If
+  bInit = TRUE
+
   Dim hNtdll As HMODULE = GetModuleHandle("ntdll.dll")
   If hNtdll = NULL Then
     Exit Sub
@@ -40,7 +46,10 @@ Sub InitDarkModeAPIs()
   g_buildNumber And= &h0FFFFFFF
 
   If major >= 10 And g_buildNumber >= 17763 Then
-    Dim hUxtheme As HMODULE = LoadLibrary("uxtheme.dll")
+    Dim hUxtheme As HMODULE = GetModuleHandle("uxtheme.dll")
+    If hUxtheme = NULL Then
+      hUxtheme = LoadLibrary("uxtheme.dll")
+    End If
     If hUxtheme Then
       _AllowDarkModeForWindow = Cast(fnAllowDarkModeForWindow, GetProcAddress(hUxtheme, Cast(LPCSTR, 133)))
       _SetPreferredAppMode = Cast(fnSetPreferredAppMode, GetProcAddress(hUxtheme, Cast(LPCSTR, 135)))
@@ -163,11 +172,18 @@ Function NewEditProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
         End If
         Return lRes
 
-      Case WM_DESTROY
-        SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, oldProc))
-        RemovePropW(hWnd, WStr("OldEditProc"))
-        Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
+      Case WM_ENABLE
+        Dim As LRESULT lRes = CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
+        If wParam = FALSE Then
+          SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, &h202020))
+        End If
+        Return lRes
     End Select
+  End If
+
+  If uMsg = WM_DESTROY Then
+    SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, oldProc))
+    RemovePropW(hWnd, WStr("OldEditProc"))
   End If
 
   Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
@@ -201,6 +217,46 @@ Sub ApplyThemeToEditWindow(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
     End If
   End If
 
+  Dim As WChar className(63)
+  GetClassNameW(hWnd, @className(0), 64)
+  If lstrcmpiW(@className(0), WStr("RichEdit20W")) = 0 OrElse lstrcmpiW(@className(0), WStr("RichEdit20A")) = 0 Then
+    If isDark Then
+      Dim As MY_AECOLORS aec
+      aec.dwFlags = AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK
+      aec.crCaret = &hE0E0E0
+      aec.crBasicText = &hE0E0E0
+      aec.crBasicBk = &h202020
+      aec.crSelText = &hFFFFFF
+      aec.crSelBk = &h4A4A4A
+      aec.crActiveLineText = &hE0E0E0
+      aec.crActiveLineBk = &h282828
+      SendMessageW(hWnd, AEM_SETCOLORS, 0, Cast(LPARAM, @aec))
+
+      SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, &h202020))
+      Dim As MY_CHARFORMATW cf
+      cf.cbSize = SizeOf(MY_CHARFORMATW)
+      cf.dwMask = CFM_COLOR
+      cf.dwEffects = 0
+      cf.crTextColor = &hE0E0E0
+      SendMessageW(hWnd, EM_SETCHARFORMAT, SCF_DEFAULT, Cast(LPARAM, @cf))
+      SendMessageW(hWnd, EM_SETCHARFORMAT, SCF_ALL, Cast(LPARAM, @cf))
+    Else
+      Dim As MY_AECOLORS aec
+      aec.dwFlags = AECLR_DEFAULT Or AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK
+      SendMessageW(hWnd, AEM_SETCOLORS, 0, Cast(LPARAM, @aec))
+
+      SendMessageW(hWnd, EM_SETBKGNDCOLOR, 1, 0)
+      Dim As MY_CHARFORMATW cf
+      cf.cbSize = SizeOf(MY_CHARFORMATW)
+      cf.dwMask = CFM_COLOR
+      cf.dwEffects = CFE_AUTOCOLOR
+      SendMessageW(hWnd, EM_SETCHARFORMAT, SCF_DEFAULT, Cast(LPARAM, @cf))
+      SendMessageW(hWnd, EM_SETCHARFORMAT, SCF_ALL, Cast(LPARAM, @cf))
+    End If
+  ElseIf isDark AndAlso IsWindowEnabled(hWnd) = FALSE Then
+    SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, &h202020))
+  End If
+
   SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOMOVE Or SWP_NOSIZE Or SWP_NOZORDER Or SWP_FRAMECHANGED)
   RedrawWindow(hWnd, NULL, NULL, RDW_FRAME Or RDW_INVALIDATE Or RDW_UPDATENOW)
 End Sub
@@ -219,4 +275,19 @@ End Function
 
 Sub RefreshAllEditWindowsTheme(ByVal hWndMain As HWND)
   EnumChildWindows(hWndMain, Cast(WNDENUMPROC, @EnumEditWindowsProc), 0)
+End Sub
+
+Function EnumUnhookEditProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
+  Dim As WNDPROC oldProc = Cast(WNDPROC, GetPropW(hWndChild, WStr("OldEditProc")))
+  If oldProc <> NULL Then
+    SetWindowLongPtrW(hWndChild, GWLP_WNDPROC, Cast(LONG_PTR, oldProc))
+    RemovePropW(hWndChild, WStr("OldEditProc"))
+  End If
+  Return TRUE
+End Function
+
+Sub UnhookAllEditWindows(ByVal hWndMain As HWND)
+  If hWndMain <> NULL Then
+    EnumChildWindows(hWndMain, Cast(WNDENUMPROC, @EnumUnhookEditProc), 0)
+  End If
 End Sub

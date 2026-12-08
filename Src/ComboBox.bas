@@ -1,4 +1,9 @@
 Function ListBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @ListBoxSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_NCPAINT, WM_NCACTIVATE
@@ -46,14 +51,18 @@ Function ListBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
         End If
         Return lRes
 
-      Case WM_NCDESTROY
-        RemoveWindowSubclass(hWnd, @ListBoxSubclassProc, uIdSubclass)
     End Select
   End If
   Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
 End Function
 
 Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemovePropW(hWnd, WStr("ComboBtnHover"))
+    RemoveWindowSubclass(hWnd, @ComboBoxSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX
@@ -255,9 +264,73 @@ Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
         RemovePropW(hWnd, WStr("ComboBtnHover"))
         InvalidateRect(hWnd, NULL, FALSE)
 
-      Case WM_NCDESTROY
-        RemovePropW(hWnd, WStr("ComboBtnHover"))
-        RemoveWindowSubclass(hWnd, @ComboBoxSubclassProc, uIdSubclass)
+    End Select
+  End If
+  Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+End Function
+
+Function ComboBoxExSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @ComboBoxExSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
+  If bDarkModeActive Then
+    Select Case uMsg
+      Case WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC
+        SetTextColor(Cast(HDC, wParam), &hE0E0E0)
+        SetBkColor(Cast(HDC, wParam), &h2B2B2B)
+        Return Cast(LRESULT, g_hbrDark)
+
+      Case WM_ERASEBKGND
+        Dim As RECT rcErase
+        GetClientRect(hWnd, @rcErase)
+        FillRect(Cast(HDC, wParam), @rcErase, g_hbrDark)
+        Return 1
+
+      Case WM_NCPAINT, WM_NCACTIVATE
+        Dim As LRESULT lRes = DefSubclassProc(hWnd, uMsg, wParam, lParam)
+        Dim As HDC hdc = GetWindowDC(hWnd)
+        If hdc Then
+          Dim As RECT rc
+          GetWindowRect(hWnd, @rc)
+          Dim As Integer w = rc.right - rc.left
+          Dim As Integer h = rc.bottom - rc.top
+          Dim As LONG exStyle = GetWindowLongW(hWnd, GWL_EXSTYLE)
+          Dim As Integer cx = 0, cy = 0
+          If (exStyle And WS_EX_CLIENTEDGE) Then
+            cx = GetSystemMetrics(SM_CXEDGE)
+            cy = GetSystemMetrics(SM_CYEDGE)
+          ElseIf (GetWindowLongW(hWnd, GWL_STYLE) And WS_BORDER) Then
+            cx = GetSystemMetrics(SM_CXBORDER)
+            cy = GetSystemMetrics(SM_CYBORDER)
+          End If
+          If cx > 0 AndAlso cy > 0 Then
+            Dim As HBRUSH hbrBg = CreateSolidBrush(&h2B2B2B)
+            Dim As RECT rLeft = Type(0, 0, cx, h)
+            Dim As RECT rTop = Type(0, 0, w, cy)
+            Dim As RECT rRight = Type(w - cx, 0, w, h)
+            Dim As RECT rBottom = Type(0, h - cy, w, h)
+            FillRect(hdc, @rLeft, hbrBg)
+            FillRect(hdc, @rTop, hbrBg)
+            FillRect(hdc, @rRight, hbrBg)
+            FillRect(hdc, @rBottom, hbrBg)
+            DeleteObject(hbrBg)
+
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As RECT rBLeft = Type(0, 0, 1, h)
+            Dim As RECT rBTop = Type(0, 0, w, 1)
+            Dim As RECT rBRight = Type(w - 1, 0, w, h)
+            Dim As RECT rBBottom = Type(0, h - 1, w, h)
+            FillRect(hdc, @rBLeft, hbrBorder)
+            FillRect(hdc, @rBTop, hbrBorder)
+            FillRect(hdc, @rBRight, hbrBorder)
+            FillRect(hdc, @rBBottom, hbrBorder)
+            DeleteObject(hbrBorder)
+          End If
+          ReleaseDC(hWnd, hdc)
+        End If
+        Return lRes
     End Select
   End If
   Return DefSubclassProc(hWnd, uMsg, wParam, lParam)

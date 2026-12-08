@@ -4,6 +4,17 @@ End Function
 
 Extern "windows"
 Function NewStatusProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    Dim As WNDPROC oldProc = lpOldStatusProc
+    hStatusGlobal = NULL
+    lpOldStatusProc = NULL
+    If oldProc <> NULL Then
+      SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, oldProc))
+      Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
+    End If
+    Return DefWindowProcW(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_ERASEBKGND
@@ -110,11 +121,13 @@ Sub HookStatusBar(ByVal hWndMain As HWND)
   End If
 End Sub
 
-Sub UnhookStatusBar()
+Sub UnhookStatusBar(ByVal bRedraw As WINBOOL)
   If hStatusGlobal <> NULL AndAlso IsWindow(hStatusGlobal) AndAlso lpOldStatusProc <> NULL Then
     SetWindowLongPtrW(hStatusGlobal, GWLP_WNDPROC, Cast(LONG_PTR, lpOldStatusProc))
-    InvalidateRect(hStatusGlobal, NULL, TRUE)
-    UpdateWindow(hStatusGlobal)
+    If bRedraw Then
+      InvalidateRect(hStatusGlobal, NULL, TRUE)
+      UpdateWindow(hStatusGlobal)
+    End If
   End If
   hStatusGlobal = NULL
   lpOldStatusProc = NULL

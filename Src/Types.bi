@@ -42,3 +42,52 @@ Type fnSetPreferredAppMode As Function stdcall(ByVal appMode As Integer) As Inte
 Type fnFlushMenuThemes As Sub stdcall()
 Type fnImageList_Draw As Function stdcall(ByVal himl As Any Ptr, ByVal i As Integer, ByVal hdcDst As HDC, ByVal x As Integer, ByVal y As Integer, ByVal fStyle As UINT) As BOOL
 Type fnSetWindowTheme As Function stdcall(ByVal hWnd As HWND, ByVal pszSubAppName As LPCWSTR, ByVal pszSubIdList As LPCWSTR) As HRESULT
+
+Type MY_CHARFORMATW
+  cbSize As UINT
+  dwMask As DWORD
+  dwEffects As DWORD
+  yHeight As Long
+  yOffset As Long
+  crTextColor As COLORREF
+  bCharSet As UByte
+  bPitchAndFamily As UByte
+  szFaceName(0 To 31) As WChar
+End Type
+
+Type MY_NMTBCUSTOMDRAW
+  nmcd As NMCUSTOMDRAW
+  hbrMonoDither As HBRUSH
+  hbrLines As HBRUSH
+  hpenLines As HPEN
+  clrText As COLORREF
+  clrMark As COLORREF
+  clrTextHighlight As COLORREF
+  clrBtnFace As COLORREF
+  clrBtnHighlight As COLORREF
+  clrHighlightHotTrack As COLORREF
+  rcText As RECT
+  nStringBkMode As Long
+  nHLStringBkMode As Long
+  iListGap As Long
+End Type
+
+Type MY_AECOLORS
+  dwFlags As DWORD
+  crCaret As COLORREF
+  crBasicText As COLORREF
+  crBasicBk As COLORREF
+  crSelText As COLORREF
+  crSelBk As COLORREF
+  crActiveLineText As COLORREF
+  crActiveLineBk As COLORREF
+  crUrlText As COLORREF
+  crActiveColumn As COLORREF
+  crColumnMarker As COLORREF
+  crUrlCursorText As COLORREF
+  crUrlVisitText As COLORREF
+  crActiveLineBorder As COLORREF
+  crAltLineText As COLORREF
+  crAltLineBk As COLORREF
+  crAltLineBorder As COLORREF
+End Type

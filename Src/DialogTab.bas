@@ -1,4 +1,9 @@
 Function DialogTabSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @DialogTabSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_ERASEBKGND
@@ -109,8 +114,6 @@ Function DialogTabSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
         EndPaint(hWnd, @ps)
         Return 0
 
-      Case WM_NCDESTROY
-        RemoveWindowSubclass(hWnd, @DialogTabSubclassProc, uIdSubclass)
     End Select
   End If
 

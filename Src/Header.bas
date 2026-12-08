@@ -1,4 +1,9 @@
 Function HeaderSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemoveWindowSubclass(hWnd, @HeaderSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Select Case uMsg
       Case WM_ERASEBKGND
@@ -63,8 +68,6 @@ Function HeaderSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
         EndPaint(hWnd, @ps)
         Return 0
 
-      Case WM_NCDESTROY
-        RemoveWindowSubclass(hWnd, @HeaderSubclassProc, uIdSubclass)
     End Select
   End If
 

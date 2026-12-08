@@ -16,6 +16,12 @@ Sub DarkenImageBg(ByVal hdcMem As HDC, ByVal startX As Integer, ByVal startY As 
 End Sub
 
 Function ButtonSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
+  If uMsg = WM_NCDESTROY Then
+    RemovePropW(hWnd, WStr("BtnHover"))
+    RemoveWindowSubclass(hWnd, @ButtonSubclassProc, uIdSubclass)
+    Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
+  End If
+
   If bDarkModeActive Then
     Dim As Long fullStyle = GetWindowLongPtrW(hWnd, GWL_STYLE)
     Dim As Long style = fullStyle And &h0F
@@ -86,8 +92,6 @@ Function ButtonSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
           EndPaint(hWnd, @ps)
           Return 0
 
-        Case WM_NCDESTROY
-          RemoveWindowSubclass(hWnd, @ButtonSubclassProc, uIdSubclass)
       End Select
       Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
     End If
@@ -292,10 +296,6 @@ Function ButtonSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
       Case WM_MOUSELEAVE
         RemovePropW(hWnd, WStr("BtnHover"))
 
-      Case WM_NCDESTROY
-        RemovePropW(hWnd, WStr("BtnHover"))
-        RemoveWindowSubclass(hWnd, @ButtonSubclassProc, uIdSubclass)
-        Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
     End Select
 
     Select Case uMsg
