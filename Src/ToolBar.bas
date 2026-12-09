@@ -50,7 +50,7 @@ Function ToolbarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
 
           Dim As LONG style = GetWindowLongW(hWnd, GWL_STYLE)
           If (style And CCS_NODIVIDER) = 0 Then
-            Dim As HPEN hPenDiv = CreatePen(PS_SOLID, 1, &h3D3D3D)
+            Dim As HPEN hPenDiv = CreatePen(PS_SOLID, 1, g_clrDivider)
             Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdc, hPenDiv))
             If (style And &h03) = 3 Then
               MoveToEx(hdc, 0, h - 1, NULL)
@@ -78,7 +78,7 @@ Function ToolbarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
           Dim As Integer minBtnTop = 9999
           Dim As Integer rowBottom = 0
 
-          Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, &h3E3E3E)
+          Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, g_clrDivider)
           Dim As HPEN oldPen = Cast(HPEN, SelectObject(hDC, hPenSep))
 
           For i As Integer = 0 To btnCount - 1
@@ -143,7 +143,7 @@ Function ToolbarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
           If (style And CCS_NODIVIDER) = 0 AndAlso minBtnTop >= 2 Then
             Dim As RECT rcTop = Type(rcBar.left, rcBar.top, rcBar.right, rcBar.top + 2)
             FillRect(hDC, @rcTop, g_hbrDark)
-            Dim As HPEN hPenDiv = CreatePen(PS_SOLID, 1, &h3D3D3D)
+            Dim As HPEN hPenDiv = CreatePen(PS_SOLID, 1, g_clrDivider)
             Dim As HPEN oldPenDiv = Cast(HPEN, SelectObject(hDC, hPenDiv))
             MoveToEx(hDC, rcBar.left, rcBar.top, NULL)
             LineTo(hDC, rcBar.right, rcBar.top)
@@ -209,7 +209,7 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
                 GetClientRect(pnmh->hwndFrom, @rcBar)
                 Dim As RECT rcTop = Type(rcBar.left, rcBar.top, rcBar.right, rcBar.top + 2)
                 FillRect(ptbcd->nmcd.hdc, @rcTop, g_hbrDark)
-                Dim As HPEN hPenDiv = CreatePen(PS_SOLID, 1, &h3D3D3D)
+                Dim As HPEN hPenDiv = CreatePen(PS_SOLID, 1, g_clrDivider)
                 Dim As HPEN oldPen = Cast(HPEN, SelectObject(ptbcd->nmcd.hdc, hPenDiv))
                 MoveToEx(ptbcd->nmcd.hdc, rcBar.left, rcBar.top, NULL)
                 LineTo(ptbcd->nmcd.hdc, rcBar.right, rcBar.top)
@@ -233,7 +233,7 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
 
               If isSep Then
                 FillRect(ptbcd->nmcd.hdc, @ptbcd->nmcd.rc, g_hbrDark)
-                Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, &h3E3E3E)
+                Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, g_clrDivider)
                 Dim As HPEN oldPen = Cast(HPEN, SelectObject(ptbcd->nmcd.hdc, hPenSep))
                 Dim As LONG style = GetWindowLongW(pnmh->hwndFrom, GWL_STYLE)
                 If isWrap OrElse ((style And CCS_VERT) <> 0) Then
@@ -259,17 +259,17 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
               FillRect(ptbcd->nmcd.hdc, @ptbcd->nmcd.rc, g_hbrDark)
 
               If Not isDisabled AndAlso (isPressed OrElse isChecked OrElse isHot) Then
-                Dim As COLORREF btnBg = &h3D3D3D
-                Dim As COLORREF btnBorder = &h555555
+                Dim As COLORREF btnBg = g_clrBtnHover
+                Dim As COLORREF btnBorder = g_clrBorderLight
                 If isPressed Then
-                  btnBg = &h4A4A4A
-                  btnBorder = &h686868
+                  btnBg = g_clrBtnPressed
+                  btnBorder = g_clrBorderLight
                 ElseIf isChecked AndAlso isHot Then
-                  btnBg = &h454545
-                  btnBorder = &h777777
+                  btnBg = g_clrMenuHot
+                  btnBorder = g_clrBorderLight
                 ElseIf isChecked Then
-                  btnBg = &h383838
-                  btnBorder = &h5A5A5A
+                  btnBg = g_clrBtnBg
+                  btnBorder = g_clrBorder
                 End If
                 Dim As RECT rcBtn = ptbcd->nmcd.rc
                 InflateRect(@rcBtn, -1, -1)
@@ -288,9 +288,9 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
 
               ptbcd->clrText = IIf(isDisabled, &h777777, &hE0E0E0)
               ptbcd->clrTextHighlight = &hFFFFFF
-              ptbcd->clrBtnFace = &h2B2B2B
-              ptbcd->clrBtnHighlight = &h4A4A4A
-              ptbcd->clrHighlightHotTrack = &h3D3D3D
+              ptbcd->clrBtnFace = g_clrBg
+              ptbcd->clrBtnHighlight = g_clrBorder
+              ptbcd->clrHighlightHotTrack = g_clrBtnHover
               ptbcd->nStringBkMode = TRANSPARENT
               ptbcd->nHLStringBkMode = TRANSPARENT
 
@@ -308,16 +308,16 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
               Dim As Boolean isChecked = ((st And CDIS_CHECKED) <> 0)
               Dim As Boolean isHot = ((st And CDIS_HOT) <> 0)
 
-              Dim As COLORREF btnBg = &h2B2B2B
+              Dim As COLORREF btnBg = g_clrBg
               If Not isDisabled Then
                 If isPressed Then
-                  btnBg = &h4A4A4A
+                  btnBg = g_clrBtnPressed
                 ElseIf isChecked AndAlso isHot Then
-                  btnBg = &h454545
+                  btnBg = g_clrMenuHot
                 ElseIf isChecked Then
-                  btnBg = &h383838
+                  btnBg = g_clrBtnBg
                 ElseIf isHot Then
-                  btnBg = &h3D3D3D
+                  btnBg = g_clrBtnHover
                 End If
               End If
 

@@ -26,7 +26,7 @@ Function ListViewSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
           End If
 
           If cx > 0 AndAlso cy > 0 Then
-            Dim As HBRUSH hbrBg = CreateSolidBrush(&h202020)
+            Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBgDeep)
             Dim As RECT rLeft = Type(0, 0, cx, h)
             Dim As RECT rTop = Type(0, 0, w, cy)
             Dim As RECT rRight = Type(w - cx, 0, w, h)
@@ -38,7 +38,7 @@ Function ListViewSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
             FillRect(hdc, @rBottom, hbrBg)
             DeleteObject(hbrBg)
 
-            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
             Dim As RECT rBLeft = Type(0, 0, 1, h)
             Dim As RECT rBTop = Type(0, 0, w, 1)
             Dim As RECT rBRight = Type(w - 1, 0, w, h)
@@ -55,7 +55,7 @@ Function ListViewSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
         Return lRes
 
       Case LVM_SETBKCOLOR, LVM_SETTEXTBKCOLOR
-        Return DefSubclassProc(hWnd, uMsg, wParam, Cast(LPARAM, &h202020))
+        Return DefSubclassProc(hWnd, uMsg, wParam, Cast(LPARAM, g_clrBgDeep))
         
       Case LVM_SETTEXTCOLOR
         Return DefSubclassProc(hWnd, uMsg, wParam, Cast(LPARAM, &hFFFFFF))
@@ -64,7 +64,7 @@ Function ListViewSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
         Dim As HDC hDC = Cast(HDC, wParam)
         Dim As RECT rc
         GetClientRect(hWnd, @rc)
-        Dim As HBRUSH hbr = CreateSolidBrush(&h202020)
+        Dim As HBRUSH hbr = CreateSolidBrush(g_clrBgDeep)
         FillRect(hDC, @rc, hbr)
         DeleteObject(hbr)
         Return 1

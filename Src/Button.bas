@@ -65,7 +65,7 @@ Function ButtonSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
           boxRc.right -= 1
           boxRc.bottom -= 1
 
-          Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+          Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, g_clrBorder)
           Dim As HPEN oldPen = Cast(HPEN, SelectObject(hDC, hBorderPen))
           Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hDC, GetStockObject(NULL_BRUSH)))
 
@@ -126,16 +126,16 @@ Function ButtonSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
           GdipCreateFromHDC(hdcMem, @g)
           GdipSetSmoothingMode(g, SmoothingModeAntiAlias)
 
-          Dim As DWORD borderColorGdip = IIf(isEnabled, &hFF6B6B6B, &hFF444444)
+          Dim As DWORD borderColorGdip = IIf(isEnabled, g_clrCheckBorderGdip, &hFF444444)
           Dim As DWORD bgFillColorGdip
           If Not isEnabled Then
-            bgFillColorGdip = &hFF2A2A2A
+            bgFillColorGdip = g_clrCheckDisGdip
           ElseIf isPressed Then
-            bgFillColorGdip = &hFF1A1A1A
+            bgFillColorGdip = g_clrCheckPressGdip
           ElseIf GetPropW(hWnd, WStr("BtnHover")) <> NULL Then
-            bgFillColorGdip = &hFF262626
+            bgFillColorGdip = g_clrCheckHoverGdip
           Else
-            bgFillColorGdip = &hFF202020
+            bgFillColorGdip = g_clrCheckBgGdip
           End If
           Dim As DWORD checkColorGdip = IIf(isEnabled, &hFFFFFFFF, &hFF777777)
 
@@ -176,16 +176,16 @@ Function ButtonSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
           GdipDeleteBrush(Cast(GpBrush Ptr, bgBrush))
           GdipDeleteGraphics(g)
         Else
-          Dim As COLORREF btnBg = &h333333
-          Dim As COLORREF btnBorder = &h555555
+          Dim As COLORREF btnBg = g_clrBtnBg
+          Dim As COLORREF btnBorder = g_clrBorderLight
 
           If Not isEnabled Then
-            btnBg = &h2B2B2B
-            btnBorder = &h444444
+            btnBg = g_clrBg
+            btnBorder = g_clrBorder
           ElseIf isPressed Then
-            btnBg = &h4A4A4A
+            btnBg = g_clrBtnPressed
           ElseIf GetPropW(hWnd, WStr("BtnHover")) <> NULL Then
-            btnBg = &h3D3D3D
+            btnBg = g_clrBtnHover
           ElseIf (style = BS_DEFPUSHBUTTON) Then
             btnBorder = &hB5711A
           End If

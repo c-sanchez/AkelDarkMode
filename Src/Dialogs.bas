@@ -28,8 +28,8 @@ Function CreateDarkCheckboxes(ByVal bgColor As COLORREF) As HIMAGELIST
   GdipCreateFromHDC(hdcMem, @g)
   GdipSetSmoothingMode(g, SmoothingModeAntiAlias)
 
-  Dim As DWORD borderColor = &hFF6B6B6B
-  Dim As DWORD bgFillColor = &hFF202020
+  Dim As DWORD borderColor = g_clrCheckBorderGdip
+  Dim As DWORD bgFillColor = g_clrCheckBgGdip
   Dim As DWORD checkColor = &hFFFFFFFF
 
   Dim As GpPen Ptr borderPen
@@ -88,7 +88,7 @@ Function PlacesBarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
       Case WM_ERASEBKGND
         Dim As RECT rc
         GetClientRect(hWnd, @rc)
-        Dim As HBRUSH hbr = CreateSolidBrush(&h252525)
+        Dim As HBRUSH hbr = CreateSolidBrush(g_clrBgSurface)
         FillRect(Cast(HDC, wParam), @rc, hbr)
         DeleteObject(hbr)
         Return 1
@@ -111,7 +111,7 @@ Function PlacesBarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
             cy = GetSystemMetrics(SM_CYBORDER)
           End If
           If cx > 0 AndAlso cy > 0 Then
-            Dim As HBRUSH hbrBg = CreateSolidBrush(&h252525)
+            Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBgSurface)
             Dim As RECT rLeft = Type(0, 0, cx, h)
             Dim As RECT rTop = Type(0, 0, w, cy)
             Dim As RECT rRight = Type(w - cx, 0, w, h)
@@ -122,7 +122,7 @@ Function PlacesBarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
             FillRect(hdc, @rBottom, hbrBg)
             DeleteObject(hbrBg)
 
-            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
             Dim As RECT rBLeft = Type(0, 0, 1, h)
             Dim As RECT rBTop = Type(0, 0, w, 1)
             Dim As RECT rBRight = Type(w - 1, 0, w, h)
@@ -166,7 +166,7 @@ Function PlacesBarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
         Dim As HBITMAP hbm = CreateCompatibleBitmap(hDC, rcClient.right - rcClient.left, rcClient.bottom - rcClient.top)
         Dim As HBITMAP ohbm = Cast(HBITMAP, SelectObject(hdcMem, hbm))
 
-        Dim As HBRUSH hbrBg = CreateSolidBrush(&h252525)
+        Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBgSurface)
         FillRect(hdcMem, @rcClient, hbrBg)
         DeleteObject(hbrBg)
 
@@ -193,11 +193,11 @@ Function PlacesBarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
                 Dim As Boolean isHot = (i = hotItem)
 
                 If isPressed OrElse isChecked OrElse isHot Then
-                  Dim As COLORREF btnBg = &h3D3D3D
+                  Dim As COLORREF btnBg = g_clrBtnHover
                   If isPressed Then
-                    btnBg = &h4A4A4A
+                    btnBg = g_clrBtnPressed
                   ElseIf isChecked Then
-                    btnBg = &h333333
+                    btnBg = g_clrBtnBg
                   End If
                   Dim As RECT rcFill = rcBtn
                   InflateRect(@rcFill, -2, -2)
@@ -205,7 +205,7 @@ Function PlacesBarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
                   FillRect(hdcMem, @rcFill, hbrItem)
                   DeleteObject(hbrItem)
 
-                  Dim As HPEN hPen = CreatePen(PS_SOLID, 1, &h555555)
+                  Dim As HPEN hPen = CreatePen(PS_SOLID, 1, g_clrBorderLight)
                   Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdcMem, hPen))
                   Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hdcMem, GetStockObject(NULL_BRUSH)))
                   Rectangle(hdcMem, rcFill.left, rcFill.top, rcFill.right, rcFill.bottom)
@@ -393,9 +393,9 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
 
     SetWindowSubclass(hWndChild, @ListViewSubclassProc, 103, 0)
 
-    SendMessageW(hWndChild, LVM_SETBKCOLOR, 0, Cast(LPARAM, &h202020))
+    SendMessageW(hWndChild, LVM_SETBKCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
     SendMessageW(hWndChild, LVM_SETTEXTCOLOR, 0, Cast(LPARAM, &hFFFFFF))
-    SendMessageW(hWndChild, LVM_SETTEXTBKCOLOR, 0, Cast(LPARAM, &h202020))
+    SendMessageW(hWndChild, LVM_SETTEXTBKCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
 
     Dim As HWND hHeader = Cast(HWND, SendMessageW(hWndChild, LVM_GETHEADER, 0, 0))
     If hHeader <> NULL Then
@@ -404,7 +404,7 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
 
     Dim As HIMAGELIST hOldIL = Cast(HIMAGELIST, SendMessageW(hWndChild, LVM_GETIMAGELIST, LVSIL_STATE, 0))
     If (exStyle And LVS_EX_CHECKBOXES) <> 0 OrElse hOldIL <> NULL Then
-      Dim As HIMAGELIST hNewIL = CreateDarkCheckboxes(&h202020)
+      Dim As HIMAGELIST hNewIL = CreateDarkCheckboxes(g_clrBgDeep)
       SendMessageW(hWndChild, LVM_SETIMAGELIST, LVSIL_STATE, Cast(LPARAM, hNewIL))
       If hOldIL <> NULL AndAlso hOldIL <> hNewIL Then ImageList_Destroy(hOldIL)
     End If
@@ -545,18 +545,20 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
                 If nBgG < 16 Then nBgG = 255
                 If nBgB < 16 Then nBgB = 255
 
+                Dim As Integer tBgR = g_clrBg And 255
+                Dim As Integer fgSpan = 224 - tBgR
                 Dim As Integer totalPx = sw * sh
                 For i As Integer = 0 To totalPx - 1
                   Dim As DWORD c = pxPtr[i] And &h00FFFFFF
                   If c = bgPx Then
-                    pxPtr[i] = &h002B2B2B
+                    pxPtr[i] = g_clrBg
                   Else
                     Dim As Integer r = (c Shr 16) And 255
                     Dim As Integer g = (c Shr 8) And 255
                     Dim As Integer b = c And 255
-                    Dim As Integer nr = 43 + ((nBgR - r) * 181) \ nBgR
-                    Dim As Integer ng = 43 + ((nBgG - g) * 181) \ nBgG
-                    Dim As Integer nb = 43 + ((nBgB - b) * 181) \ nBgB
+                    Dim As Integer nr = tBgR + ((nBgR - r) * fgSpan) \ nBgR
+                    Dim As Integer ng = tBgR + ((nBgG - g) * fgSpan) \ nBgG
+                    Dim As Integer nb = tBgR + ((nBgB - b) * fgSpan) \ nBgB
                     If nr < 0 Then
                       nr = 0
                     ElseIf nr > 255 Then
@@ -590,7 +592,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
         If hLum <> NULL Then
           Dim As HDC hDC = GetDC(hWnd)
           If hDC <> NULL Then
-            Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+            Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, g_clrBorder)
             Dim As HPEN oldPen = Cast(HPEN, SelectObject(hDC, hBorderPen))
             Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hDC, GetStockObject(NULL_BRUSH)))
 
@@ -744,11 +746,14 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
           End If
         End If
         SetTextColor(Cast(HDC, wParam), &hE0E0E0)
-        SetBkColor(Cast(HDC, wParam), &h2B2B2B)
+        SetBkColor(Cast(HDC, wParam), g_clrBg)
         Return Cast(LRESULT, g_hbrDark)
 
       Case WM_DRAWITEM
         Dim As DRAWITEMSTRUCT Ptr pdis = Cast(DRAWITEMSTRUCT Ptr, lParam)
+        If pdis->CtlType = ODT_MENU Then
+          Return HandleDarkOwnerDrawMenuItem(hWnd, uMsg, wParam, lParam, oldProc, False)
+        End If
         If pdis->CtlType = ODT_BUTTON Then
           Dim As LRESULT lRes = CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
 
@@ -775,7 +780,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
           If isArrowBtn Then
             Dim As Boolean isSelected = ((pdis->itemState And ODS_SELECTED) <> 0)
             Dim As Boolean isDisabled = ((pdis->itemState And ODS_DISABLED) <> 0)
-            Dim As COLORREF bgClr = IIf(isSelected, &h4A4A4A, &h333333)
+            Dim As COLORREF bgClr = IIf(isSelected, g_clrBtnPressed, g_clrBtnBg)
             Dim As COLORREF fgClr = IIf(isDisabled, &h777777, &hE0E0E0)
 
             For yy As Integer = rc.top + 2 To rc.bottom - 3
@@ -803,7 +808,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
             FillRect(pdis->hDC, @rB, hbrBg)
             DeleteObject(hbrBg)
 
-            Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+            Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, g_clrBorder)
             Dim As HPEN oldPen = Cast(HPEN, SelectObject(pdis->hDC, hBorderPen))
             Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(pdis->hDC, GetStockObject(NULL_BRUSH)))
             Rectangle(pdis->hDC, rc.left, rc.top, rc.right, rc.bottom)
@@ -817,7 +822,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
           FillRect(pdis->hDC, @rc, hbrColor)
           DeleteObject(hbrColor)
 
-          Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+          Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, g_clrBorder)
           Dim As HPEN oldPen = Cast(HPEN, SelectObject(pdis->hDC, hBorderPen))
           Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(pdis->hDC, GetStockObject(NULL_BRUSH)))
           Rectangle(pdis->hDC, rc.left, rc.top, rc.right, rc.bottom)
@@ -847,7 +852,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
 
         If pdis->CtlType = ODT_COMBOBOX OrElse pdis->CtlType = ODT_LISTBOX Then
           Dim As Boolean isSel = ((pdis->itemState And ODS_SELECTED) <> 0)
-          Dim As COLORREF bgColor = IIf(isSel, &h454545, &h2B2B2B)
+          Dim As COLORREF bgColor = IIf(isSel, g_clrMenuHot, g_clrBg)
           Dim As HBRUSH hbr = CreateSolidBrush(bgColor)
           FillRect(pdis->hDC, @pdis->rcItem, hbr)
           DeleteObject(hbr)
@@ -899,7 +904,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
               Dim As HDC hDC = plvcd->nmcd.hdc
               Dim As RECT rcClient
               GetClientRect(pnmh->hwndFrom, @rcClient)
-              Dim As HPEN hPenGrid = CreatePen(PS_SOLID, 1, &h383838)
+              Dim As HPEN hPenGrid = CreatePen(PS_SOLID, 1, g_clrGrid)
               Dim As HPEN oldPen = Cast(HPEN, SelectObject(hDC, hPenGrid))
 
               Dim As HWND hwndHdr = Cast(HWND, SendMessageW(pnmh->hwndFrom, LVM_GETHEADER, 0, 0))
@@ -970,7 +975,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
               If isSelected Then
                 plvcd->clrTextBk = CLR_NONE
               Else
-                plvcd->clrTextBk = &h202020
+                plvcd->clrTextBk = g_clrBgDeep
               End If
               plvcd->clrText = &hFFFFFF
               Return CDRF_NEWFONT
@@ -999,6 +1004,19 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
 End Function
 
 Function CBTProc(ByVal nCode As Integer, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
+  If nCode = HCBT_CREATEWND AndAlso bDarkModeActive Then
+    Dim As HWND hWnd = Cast(HWND, wParam)
+    Dim As WChar className(63)
+    GetClassNameW(hWnd, @className(0), 64)
+    If lstrcmpiW(@className(0), WStr("#32768")) = 0 Then
+      If GetPropW(hWnd, WStr("DarkPopupMenuHooked")) = NULL Then
+        If _AllowDarkModeForWindow Then _AllowDarkModeForWindow(hWnd, TRUE)
+        SetWindowSubclass(hWnd, @PopupMenuSubclassProc, 118, 0)
+        SetPropW(hWnd, WStr("DarkPopupMenuHooked"), Cast(HANDLE, 1))
+      End If
+    End If
+  End If
+
   If nCode = HCBT_ACTIVATE AndAlso bDarkModeActive Then
     Dim As HWND hWnd = Cast(HWND, wParam)
     Dim As WChar className(63)

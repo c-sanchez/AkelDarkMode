@@ -37,20 +37,20 @@ Function UpDownSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
         Dim As Integer btnDown = Cast(Integer, GetPropW(hWnd, WStr("BtnDown")))
         Dim As Boolean isEnabled = IsWindowEnabled(hWnd)
 
-        Dim As COLORREF bgUp = &h333333, bgDown = &h333333
+        Dim As COLORREF bgUp = g_clrBtnBg, bgDown = g_clrBtnBg
         If Not isEnabled Then
-          bgUp = &h2B2B2B
-          bgDown = &h2B2B2B
+          bgUp = g_clrBg
+          bgDown = g_clrBg
         Else
           If btnDown = 1 Then
-            bgUp = &h4A4A4A
+            bgUp = g_clrBtnPressed
           ElseIf btnHot = 1 Then
-            bgUp = &h3D3D3D
+            bgUp = g_clrBtnHover
           End If
           If btnDown = 2 Then
-            bgDown = &h4A4A4A
+            bgDown = g_clrBtnPressed
           ElseIf btnHot = 2 Then
-            bgDown = &h3D3D3D
+            bgDown = g_clrBtnHover
           End If
         End If
 
@@ -62,7 +62,7 @@ Function UpDownSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
         FillRect(hdcMem, @rcDown, hbrDown)
         DeleteObject(hbrDown)
 
-        Dim As HPEN hBorder = CreatePen(PS_SOLID, 1, &h4A4A4A)
+        Dim As HPEN hBorder = CreatePen(PS_SOLID, 1, g_clrBorder)
         Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdcMem, hBorder))
         Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hdcMem, GetStockObject(NULL_BRUSH)))
         Rectangle(hdcMem, rc.left, rc.top, rc.right, rc.bottom)

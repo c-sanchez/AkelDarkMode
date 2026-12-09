@@ -23,7 +23,7 @@ Function ListBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
             cy = GetSystemMetrics(SM_CYEDGE)
           End If
 
-          Dim As HBRUSH hbrBg = CreateSolidBrush(&h2B2B2B)
+          Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBg)
           Dim As RECT rLeft = Type(0, 0, cx, h)
           Dim As RECT rTop = Type(0, 0, w, cy)
           Dim As RECT rRight = Type(w - cx, 0, w, h)
@@ -35,7 +35,7 @@ Function ListBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
           FillRect(hdc, @rBottom, hbrBg)
           DeleteObject(hbrBg)
 
-          Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+          Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
           Dim As RECT rBLeft = Type(0, 0, 1, h)
           Dim As RECT rBTop = Type(0, 0, w, 1)
           Dim As RECT rBRight = Type(w - 1, 0, w, h)
@@ -76,12 +76,12 @@ Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
           SetPropW(hCtrl, WStr("DarkThemeApplied"), Cast(HANDLE, 1))
         End If
         SetTextColor(Cast(HDC, wParam), &hE0E0E0)
-        SetBkColor(Cast(HDC, wParam), &h2B2B2B)
+        SetBkColor(Cast(HDC, wParam), g_clrBg)
         Return Cast(LRESULT, g_hbrDark)
 
       Case WM_CTLCOLORSTATIC
         SetTextColor(Cast(HDC, wParam), &hE0E0E0)
-        SetBkColor(Cast(HDC, wParam), &h2B2B2B)
+        SetBkColor(Cast(HDC, wParam), g_clrBg)
         Return Cast(LRESULT, g_hbrDark)
 
       Case WM_ERASEBKGND
@@ -102,7 +102,7 @@ Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
           Dim As Integer cx = 2
           Dim As Integer cy = 2
 
-          Dim As HBRUSH hbrBg = CreateSolidBrush(&h2B2B2B)
+          Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBg)
           Dim As RECT rLeft = Type(0, 0, cx, h)
           Dim As RECT rTop = Type(0, 0, w, cy)
           Dim As RECT rRight = Type(w - cx, 0, w, h)
@@ -114,7 +114,7 @@ Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
           FillRect(hdc, @rBottom, hbrBg)
           DeleteObject(hbrBg)
 
-          Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+          Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
           Dim As RECT rBLeft = Type(0, 0, 1, h)
           Dim As RECT rBTop = Type(0, 0, w, 1)
           Dim As RECT rBRight = Type(w - 1, 0, w, h)
@@ -179,7 +179,7 @@ Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
             DeleteObject(hRgn)
             DeleteObject(hRgnBtn)
 
-            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
             Dim As RECT rL = Type(rcClient.left, rcClient.top, rcClient.left + 1, rcClient.bottom)
             Dim As RECT rT = Type(rcClient.left, rcClient.top, rcClient.right, rcClient.top + 1)
             Dim As RECT rR = Type(rcClient.right - 1, rcClient.top, rcClient.right, rcClient.bottom)
@@ -199,18 +199,18 @@ Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
 
               Dim As Boolean isPressed = ((cbi.stateButton And STATE_SYSTEM_PRESSED) <> 0)
               Dim As Boolean isHovered = (GetPropW(hWnd, WStr("ComboBtnHover")) <> NULL)
-              Dim As COLORREF btnBg = &h333333
+              Dim As COLORREF btnBg = g_clrBtnBg
               If isPressed Then
-                btnBg = &h4A4A4A
+                btnBg = g_clrBtnPressed
               ElseIf isHovered Then
-                btnBg = &h3D3D3D
+                btnBg = g_clrBtnHover
               End If
 
               Dim As HBRUSH hbrBtn = CreateSolidBrush(btnBg)
               FillRect(hDC, @rcBtn, hbrBtn)
               DeleteObject(hbrBtn)
 
-              Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, &h4A4A4A)
+              Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, g_clrBorder)
               Dim As HPEN oldPen = Cast(HPEN, SelectObject(hDC, hPenSep))
               MoveToEx(hDC, rcBtn.left, rcBtn.top, NULL)
               LineTo(hDC, rcBtn.left, rcBtn.bottom)
@@ -279,7 +279,7 @@ Function ComboBoxExSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wP
     Select Case uMsg
       Case WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC
         SetTextColor(Cast(HDC, wParam), &hE0E0E0)
-        SetBkColor(Cast(HDC, wParam), &h2B2B2B)
+        SetBkColor(Cast(HDC, wParam), g_clrBg)
         Return Cast(LRESULT, g_hbrDark)
 
       Case WM_ERASEBKGND
@@ -306,7 +306,7 @@ Function ComboBoxExSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wP
             cy = GetSystemMetrics(SM_CYBORDER)
           End If
           If cx > 0 AndAlso cy > 0 Then
-            Dim As HBRUSH hbrBg = CreateSolidBrush(&h2B2B2B)
+            Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBg)
             Dim As RECT rLeft = Type(0, 0, cx, h)
             Dim As RECT rTop = Type(0, 0, w, cy)
             Dim As RECT rRight = Type(w - cx, 0, w, h)
@@ -317,7 +317,7 @@ Function ComboBoxExSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wP
             FillRect(hdc, @rBottom, hbrBg)
             DeleteObject(hbrBg)
 
-            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
             Dim As RECT rBLeft = Type(0, 0, 1, h)
             Dim As RECT rBTop = Type(0, 0, w, 1)
             Dim As RECT rBRight = Type(w - 1, 0, w, h)

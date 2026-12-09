@@ -28,6 +28,30 @@
 #ifndef MI_WNDSTATUS
   Const MI_WNDSTATUS = 11
 #endif
+#ifndef MI_MENUMAIN
+  Const MI_MENUMAIN = 21
+#endif
+#ifndef AKD_GETMAININFO_49
+  Const AKD_GETMAININFO_49 = (WM_USER + 198)
+#endif
+#ifndef IDM_DARKMODE_DEFAULT
+  Const IDM_DARKMODE_DEFAULT = 52000
+#endif
+#ifndef IDM_DARKMODE_AMOLED
+  Const IDM_DARKMODE_AMOLED = 52001
+#endif
+#ifndef WM_PRINTCLIENT
+  Const WM_PRINTCLIENT = &h0318
+#endif
+#ifndef PRF_CLIENT
+  Const PRF_CLIENT = &h00000004
+#endif
+#ifndef PRF_ERASEBKGND
+  Const PRF_ERASEBKGND = &h00000008
+#endif
+#ifndef MN_SELECTITEM
+  Const MN_SELECTITEM = &h01E5
+#endif
 #ifndef TCM_GETITEMCOUNT
   Const TCM_GETITEMCOUNT = &h1304
 #endif
@@ -345,4 +369,31 @@
 #endif
 #ifndef AECLR_ACTIVELINEBK
   Const AECLR_ACTIVELINEBK = &h00000080
+#endif
+#ifndef ODT_MENU
+  Const ODT_MENU = 1
+#endif
+#ifndef ODS_SELECTED
+  Const ODS_SELECTED = &h0001
+#endif
+#ifndef MFT_SEPARATOR
+  Const MFT_SEPARATOR = &h00000800
+#endif
+#ifndef MIIM_FTYPE
+  Const MIIM_FTYPE = &h00000100
+#endif
+#ifndef MIIM_SUBMENU
+  Const MIIM_SUBMENU = &h00000004
+#endif
+#ifndef HCBT_CREATEWND
+  Const HCBT_CREATEWND = 3
+#endif
+#ifndef WM_DRAWITEM
+  Const WM_DRAWITEM = &h002B
+#endif
+#ifndef WM_PRINT
+  Const WM_PRINT = &h0317
+#endif
+#ifndef PRF_NONCLIENT
+  Const PRF_NONCLIENT = &h00000002
 #endif

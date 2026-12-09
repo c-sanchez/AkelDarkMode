@@ -1,3 +1,3 @@
 @echo off
-fbc -dll -gen gcc "AkelDarkMode.bas"
+fbc32 -dll -gen gcc "AkelDarkMode.bas"
 pause

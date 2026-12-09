@@ -1,7 +1,121 @@
 Declare Sub UnhookDialogs()
 
+Function GetAkelMainMenu(ByVal hWnd As HWND) As HMENU
+  Dim As HMENU hMenu = GetMenu(hWnd)
+  If hMenu = NULL Then
+    hMenu = Cast(HMENU, SendMessageW(hWnd, AKD_GETMAININFO_49, MI_MENUMAIN, 0))
+  End If
+  If hMenu <> NULL AndAlso IsMenu(hMenu) <> 0 Then
+    Return hMenu
+  End If
+  Return NULL
+End Function
+
+Function FindAkelOptionsMenu(ByVal mainMenu As HMENU) As HMENU
+  If mainMenu = NULL Then Return NULL
+  Dim As Integer count = GetMenuItemCount(mainMenu)
+  For i As Integer = 0 To count - 1
+    Dim As HMENU subM = GetSubMenu(mainMenu, i)
+    If subM <> NULL Then
+      Dim As Integer subCount = GetMenuItemCount(subM)
+      For j As Integer = 0 To subCount - 1
+        Dim As UINT itemId = GetMenuItemID(subM, j)
+        If itemId >= 4250 AndAlso itemId <= 4265 Then
+          Return subM
+        End If
+      Next j
+    End If
+  Next i
+  If count >= 4 Then
+    Return GetSubMenu(mainMenu, 3)
+  End If
+  Return mainMenu
+End Function
+
+Sub UpdateDarkModeMenuChecks()
+  If hDarkPluginMenuGlobal <> NULL Then
+    CheckMenuItem(hDarkPluginMenuGlobal, IDM_DARKMODE_DEFAULT, MF_BYCOMMAND Or IIf(g_bAmoledTheme = FALSE, MF_CHECKED, MF_UNCHECKED))
+    CheckMenuItem(hDarkPluginMenuGlobal, IDM_DARKMODE_AMOLED, MF_BYCOMMAND Or IIf(g_bAmoledTheme <> FALSE, MF_CHECKED, MF_UNCHECKED))
+  End If
+End Sub
+
+Sub InstallDarkModeMenu(ByVal hWnd As HWND)
+  If hDarkPluginMenuGlobal <> NULL Then Exit Sub
+  Dim As HMENU mainMenu = GetAkelMainMenu(hWnd)
+  If mainMenu = NULL Then Exit Sub
+  Dim As HMENU optMenu = FindAkelOptionsMenu(mainMenu)
+  If optMenu = NULL Then Exit Sub
+  hDarkPluginMenuGlobal = CreatePopupMenu()
+  If hDarkPluginMenuGlobal = NULL Then Exit Sub
+  AppendMenuW(hDarkPluginMenuGlobal, MF_STRING, IDM_DARKMODE_DEFAULT, WStr("Dark Theme"))
+  AppendMenuW(hDarkPluginMenuGlobal, MF_STRING, IDM_DARKMODE_AMOLED, WStr("Pure Black (AMOLED)"))
+  AppendMenuW(optMenu, MF_SEPARATOR, 0, NULL)
+  AppendMenuW(optMenu, MF_POPUP Or MF_STRING, Cast(UINT_PTR, hDarkPluginMenuGlobal), WStr("AkelDarkMode"))
+  hDarkOptionsMenuGlobal = optMenu
+  UpdateDarkModeMenuChecks()
+End Sub
+
+Sub UninstallDarkModeMenu()
+  If hDarkOptionsMenuGlobal <> NULL AndAlso hDarkPluginMenuGlobal <> NULL AndAlso IsMenu(hDarkOptionsMenuGlobal) <> 0 Then
+    Dim As Integer cnt = GetMenuItemCount(hDarkOptionsMenuGlobal)
+    For i As Integer = cnt - 1 To 0 Step -1
+      If GetSubMenu(hDarkOptionsMenuGlobal, i) = hDarkPluginMenuGlobal Then
+        RemoveMenu(hDarkOptionsMenuGlobal, i, MF_BYPOSITION)
+        If i > 0 AndAlso (GetMenuState(hDarkOptionsMenuGlobal, i - 1, MF_BYPOSITION) And MF_SEPARATOR) <> 0 Then
+          RemoveMenu(hDarkOptionsMenuGlobal, i - 1, MF_BYPOSITION)
+        End If
+        Exit For
+      End If
+    Next i
+  End If
+  If hDarkPluginMenuGlobal <> NULL Then
+    DestroyMenu(hDarkPluginMenuGlobal)
+    hDarkPluginMenuGlobal = NULL
+  End If
+  hDarkOptionsMenuGlobal = NULL
+End Sub
+
+Sub EnsureDarkModeMenuInstalled(ByVal hWnd As HWND)
+  If hDarkPluginMenuGlobal <> NULL AndAlso hDarkOptionsMenuGlobal <> NULL AndAlso IsMenu(hDarkOptionsMenuGlobal) <> 0 Then
+    Dim As Integer cnt = GetMenuItemCount(hDarkOptionsMenuGlobal)
+    For i As Integer = 0 To cnt - 1
+      If GetSubMenu(hDarkOptionsMenuGlobal, i) = hDarkPluginMenuGlobal Then
+        UpdateDarkModeMenuChecks()
+        Exit Sub
+      End If
+    Next i
+  End If
+  If hDarkPluginMenuGlobal <> NULL Then
+    DestroyMenu(hDarkPluginMenuGlobal)
+    hDarkPluginMenuGlobal = NULL
+  End If
+  hDarkOptionsMenuGlobal = NULL
+  InstallDarkModeMenu(hWnd)
+End Sub
+
+Sub SwitchDarkModeVariant(ByVal hWnd As HWND, ByVal amoled As WINBOOL)
+  g_bAmoledTheme = amoled
+  ApplyDarkPalette()
+  SaveDarkModeSettings()
+  UpdateDarkModeMenuChecks()
+  RefreshTitleBarThemeColor(hWnd, TRUE)
+  RefreshAllEditWindowsTheme(hWnd)
+  If hTabGlobal <> NULL AndAlso IsWindow(hTabGlobal) Then
+    InvalidateRect(hTabGlobal, NULL, TRUE)
+    UpdateWindow(hTabGlobal)
+  End If
+  If hStatusGlobal <> NULL AndAlso IsWindow(hStatusGlobal) Then
+    InvalidateRect(hStatusGlobal, NULL, TRUE)
+    UpdateWindow(hStatusGlobal)
+  End If
+  RedrawWindow(hWnd, NULL, NULL, RDW_FRAME Or RDW_INVALIDATE Or RDW_UPDATENOW Or RDW_ALLCHILDREN)
+End Sub
+
 Sub CleanupDarkModeOnExit(ByVal hWnd As HWND)
   bDarkModeActive = FALSE
+  UninstallDarkModeMenu()
+  UnhookPopupMenus()
+  UnhookMainWindow(hWnd)
   UnhookDialogs()
   UnhookTabControl(FALSE)
   UnhookStatusBar(FALSE)
@@ -37,6 +151,8 @@ Function NewMainProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
 
   If uMsg = AKDN_MAIN_ONSTART_PRESHOW Then
     RefreshTitleBarThemeColor(hWnd, bDarkModeActive)
+    HookMainWindow(hWnd)
+    HookPopupMenus()
     HookTabControl(hWnd)
     HookStatusBar(hWnd)
     HookToolbars(hWnd)
@@ -45,6 +161,9 @@ Function NewMainProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
 
   If uMsg = AKDN_MAIN_ONSTART_SHOW OrElse uMsg = AKDN_MAIN_ONSTART_FINISH Then
     If bDarkModeActive Then
+      If uMsg = AKDN_MAIN_ONSTART_FINISH Then
+        EnsureDarkModeMenuInstalled(hWnd)
+      End If
       HookToolbars(hWnd)
     End If
   End If
@@ -129,15 +248,15 @@ Function NewMainProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
               hBrush = CreateSolidBrush(&h2311E8)
               textColor = &hFFFFFF
             Else
-              hBrush = CreateSolidBrush(&h2B2B2B)
+              hBrush = CreateSolidBrush(g_clrBg)
               textColor = &hE0E0E0
             End If
           Else
             If isHovered Then
-              hBrush = CreateSolidBrush(&h454545)
+              hBrush = CreateSolidBrush(g_clrMenuHot)
               textColor = &hFFFFFF
             Else
-              hBrush = CreateSolidBrush(&h2B2B2B)
+              hBrush = CreateSolidBrush(g_clrBg)
               textColor = &hE0E0E0
             End If
           End If
@@ -205,7 +324,7 @@ Function NewMainProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
 
             Dim As COLORREF clrBg = GetPixel(hMemDC, 0, 0)
             Dim As Boolean isHovered = ((pUDMI->dis.itemState And ODS_HOTLIGHT) <> 0) OrElse ((pUDMI->dis.itemState And ODS_SELECTED) <> 0)
-            Dim As COLORREF clrDark = IIf(isHovered, &h454545, &h2B2B2B)
+            Dim As COLORREF clrDark = IIf(isHovered, g_clrMenuHot, g_clrBg)
 
             If clrBg <> clrDark Then
               Dim As Integer qHead = 0, qTail = 0
@@ -292,10 +411,10 @@ Function NewMainProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
         Dim As HBRUSH hBrush
         Dim As COLORREF textColor
         If ((pUDMI->dis.itemState And ODS_SELECTED) <> 0) OrElse ((pUDMI->dis.itemState And ODS_HOTLIGHT) <> 0) Then
-          hBrush = CreateSolidBrush(&h454545)
+          hBrush = CreateSolidBrush(g_clrMenuHot)
           textColor = &hFFFFFF
         Else
-          hBrush = CreateSolidBrush(&h2B2B2B)
+          hBrush = CreateSolidBrush(g_clrBg)
           textColor = &hE0E0E0
         End If
 

@@ -42,6 +42,7 @@ Type fnSetPreferredAppMode As Function stdcall(ByVal appMode As Integer) As Inte
 Type fnFlushMenuThemes As Sub stdcall()
 Type fnImageList_Draw As Function stdcall(ByVal himl As Any Ptr, ByVal i As Integer, ByVal hdcDst As HDC, ByVal x As Integer, ByVal y As Integer, ByVal fStyle As UINT) As BOOL
 Type fnSetWindowTheme As Function stdcall(ByVal hWnd As HWND, ByVal pszSubAppName As LPCWSTR, ByVal pszSubIdList As LPCWSTR) As HRESULT
+Type fnDwmSetWindowAttribute As Function stdcall(ByVal hWnd As HWND, ByVal dwAttribute As DWORD, ByVal pvAttribute As Any Ptr, ByVal cbAttribute As DWORD) As HRESULT
 
 Type MY_CHARFORMATW
   cbSize As UINT

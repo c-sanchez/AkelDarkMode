@@ -1,3 +1,98 @@
+Sub GetDarkModeIniPath(ByVal outPath As WChar Ptr, ByVal maxChars As Integer)
+  If outPath = NULL OrElse maxChars <= 0 Then Exit Sub
+  outPath[0] = 0
+  Dim As WChar modPath(519)
+  modPath(0) = 0
+  Dim As DWORD lenMod = GetModuleFileNameW(hInstanceGlobal, @modPath(0), 520)
+  If lenMod > 0 AndAlso lenMod < 520 Then
+    Dim As Integer lastSep = -1
+    For i As Integer = CInt(lenMod) - 1 To 0 Step -1
+      If modPath(i) = Asc("\") OrElse modPath(i) = Asc("/") Then
+        lastSep = i
+        Exit For
+      End If
+    Next i
+    If lastSep >= 0 Then
+      modPath(lastSep + 1) = 0
+      lstrcpynW(outPath, @modPath(0), maxChars)
+      Dim As Integer curLen = lstrlenW(outPath)
+      If curLen < maxChars - 1 Then
+        lstrcpynW(@outPath[curLen], WStr("AkelDarkMode.ini"), maxChars - curLen)
+      End If
+      Exit Sub
+    End If
+  End If
+  lstrcpynW(outPath, WStr("AkelDarkMode.ini"), maxChars)
+End Sub
+
+Sub LoadDarkModeSettings()
+  Dim As WChar iniPath(519)
+  GetDarkModeIniPath(@iniPath(0), 520)
+  Dim As UINT themeVal = GetPrivateProfileIntW(WStr("Settings"), WStr("Theme"), 0, @iniPath(0))
+  g_bAmoledTheme = IIf(themeVal = 1, TRUE, FALSE)
+End Sub
+
+Sub SaveDarkModeSettings()
+  Dim As WChar iniPath(519)
+  GetDarkModeIniPath(@iniPath(0), 520)
+  If g_bAmoledTheme <> FALSE Then
+    WritePrivateProfileStringW(WStr("Settings"), WStr("Theme"), WStr("1"), @iniPath(0))
+  Else
+    WritePrivateProfileStringW(WStr("Settings"), WStr("Theme"), WStr("0"), @iniPath(0))
+  End If
+End Sub
+
+Sub ApplyDarkPalette()
+  If g_bAmoledTheme Then
+    g_clrBg = &h000000
+    g_clrBgDeep = &h000000
+    g_clrBgSurface = &h080808
+    g_clrTabInactive = &h000000
+    g_clrBtnBg = &h141414
+    g_clrBtnHover = &h222222
+    g_clrBtnPressed = &h303030
+    g_clrMenuHot = &h242424
+    g_clrBorder = &h2C2C2C
+    g_clrBorderLight = &h3A3A3A
+    g_clrDivider = &h1E1E1E
+    g_clrDividerSubtle = &h181818
+    g_clrGrid = &h1C1C1C
+    g_clrActiveLine = &h101010
+    g_clrCheckBgGdip = &hFF000000
+    g_clrCheckHoverGdip = &hFF141414
+    g_clrCheckPressGdip = &hFF222222
+    g_clrCheckDisGdip = &hFF0A0A0A
+    g_clrCheckBorderGdip = &hFF555555
+  Else
+    g_clrBg = &h2B2B2B
+    g_clrBgDeep = &h202020
+    g_clrBgSurface = &h252525
+    g_clrTabInactive = &h222222
+    g_clrBtnBg = &h333333
+    g_clrBtnHover = &h3D3D3D
+    g_clrBtnPressed = &h4A4A4A
+    g_clrMenuHot = &h454545
+    g_clrBorder = &h4A4A4A
+    g_clrBorderLight = &h555555
+    g_clrDivider = &h3D3D3D
+    g_clrDividerSubtle = &h1A1A1A
+    g_clrGrid = &h383838
+    g_clrActiveLine = &h282828
+    g_clrCheckBgGdip = &hFF202020
+    g_clrCheckHoverGdip = &hFF262626
+    g_clrCheckPressGdip = &hFF1A1A1A
+    g_clrCheckDisGdip = &hFF2A2A2A
+    g_clrCheckBorderGdip = &hFF6B6B6B
+  End If
+
+  If bDarkModeActive Then
+    If g_hbrDark <> NULL Then
+      DeleteObject(g_hbrDark)
+    End If
+    g_hbrDark = CreateSolidBrush(g_clrBg)
+  End If
+End Sub
+
 Sub PaintMenuSeparatorLine(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
   Dim As MENUBARINFO mbi
   mbi.cbSize = SizeOf(MENUBARINFO)
@@ -69,6 +164,14 @@ Sub InitDarkModeAPIs()
   If hComctl Then
     _ImageList_Draw = Cast(fnImageList_Draw, GetProcAddress(hComctl, "ImageList_Draw"))
   End If
+
+  Dim hDwmapi As HMODULE = GetModuleHandle("dwmapi.dll")
+  If hDwmapi = NULL Then
+    hDwmapi = LoadLibrary("dwmapi.dll")
+  End If
+  If hDwmapi Then
+    _DwmSetWindowAttribute = Cast(fnDwmSetWindowAttribute, GetProcAddress(hDwmapi, "DwmSetWindowAttribute"))
+  End If
 End Sub
 
 Sub RefreshTitleBarThemeColor(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
@@ -103,6 +206,11 @@ Sub RefreshTitleBarThemeColor(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
     _SetWindowCompositionAttribute(hWnd, @wcData)
   End If
 
+  If _DwmSetWindowAttribute <> NULL AndAlso g_buildNumber >= 22000 Then
+    Dim As COLORREF capClr = IIf(isDark <> FALSE AndAlso g_bAmoledTheme <> FALSE, &h00000000, &hFFFFFFFF)
+    _DwmSetWindowAttribute(hWnd, 35, @capClr, SizeOf(capClr))
+  End If
+
   Dim As RECT rc
   GetWindowRect(hWnd, @rc)
   SetWindowPos(hWnd, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top + 1, SWP_NOMOVE Or SWP_NOZORDER Or SWP_NOACTIVATE)
@@ -110,7 +218,9 @@ Sub RefreshTitleBarThemeColor(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
 
   SendMessageW(hWnd, WM_NCACTIVATE, False, 0)
   SendMessageW(hWnd, WM_NCACTIVATE, True, 0)
-  DrawMenuBar(hWnd)
+  If GetMenu(hWnd) <> NULL Then
+    DrawMenuBar(hWnd)
+  End If
 
   PaintMenuSeparatorLine(hWnd, isDark)
 
@@ -144,7 +254,7 @@ Function NewEditProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
           End If
 
           If cx > 0 AndAlso cy > 0 Then
-            Dim As HBRUSH hbrBg = CreateSolidBrush(&h202020)
+            Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBgDeep)
             Dim As RECT rLeft = Type(0, 0, cx, h)
             Dim As RECT rTop = Type(0, 0, w, cy)
             Dim As RECT rRight = Type(w - cx, 0, w, h)
@@ -156,7 +266,7 @@ Function NewEditProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
             FillRect(hdc, @rBottom, hbrBg)
             DeleteObject(hbrBg)
 
-            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
             Dim As RECT rBLeft = Type(0, 0, 1, h)
             Dim As RECT rBTop = Type(0, 0, w, 1)
             Dim As RECT rBRight = Type(w - 1, 0, w, h)
@@ -172,10 +282,16 @@ Function NewEditProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPA
         End If
         Return lRes
 
+      Case WM_DRAWITEM
+        Dim As DRAWITEMSTRUCT Ptr pdis = Cast(DRAWITEMSTRUCT Ptr, lParam)
+        If pdis <> NULL AndAlso pdis->CtlType = ODT_MENU Then
+          Return HandleDarkOwnerDrawMenuItem(hWnd, uMsg, wParam, lParam, oldProc, False)
+        End If
+
       Case WM_ENABLE
         Dim As LRESULT lRes = CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
         If wParam = FALSE Then
-          SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, &h202020))
+          SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
         End If
         Return lRes
     End Select
@@ -225,14 +341,14 @@ Sub ApplyThemeToEditWindow(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
       aec.dwFlags = AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK
       aec.crCaret = &hE0E0E0
       aec.crBasicText = &hE0E0E0
-      aec.crBasicBk = &h202020
+      aec.crBasicBk = g_clrBgDeep
       aec.crSelText = &hFFFFFF
-      aec.crSelBk = &h4A4A4A
+      aec.crSelBk = g_clrBorder
       aec.crActiveLineText = &hE0E0E0
-      aec.crActiveLineBk = &h282828
+      aec.crActiveLineBk = g_clrActiveLine
       SendMessageW(hWnd, AEM_SETCOLORS, 0, Cast(LPARAM, @aec))
 
-      SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, &h202020))
+      SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
       Dim As MY_CHARFORMATW cf
       cf.cbSize = SizeOf(MY_CHARFORMATW)
       cf.dwMask = CFM_COLOR
@@ -254,7 +370,7 @@ Sub ApplyThemeToEditWindow(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
       SendMessageW(hWnd, EM_SETCHARFORMAT, SCF_ALL, Cast(LPARAM, @cf))
     End If
   ElseIf isDark AndAlso IsWindowEnabled(hWnd) = FALSE Then
-    SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, &h202020))
+    SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
   End If
 
   SetWindowPos(hWnd, NULL, 0, 0, 0, 0, SWP_NOMOVE Or SWP_NOSIZE Or SWP_NOZORDER Or SWP_FRAMECHANGED)

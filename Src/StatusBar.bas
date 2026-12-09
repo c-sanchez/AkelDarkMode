@@ -30,16 +30,16 @@ Function NewStatusProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As W
         Dim As HBITMAP hbm = CreateCompatibleBitmap(hDC, clientRc.right - clientRc.left, clientRc.bottom - clientRc.top)
         Dim As HBITMAP ohbm = Cast(HBITMAP, SelectObject(hdcMem, hbm))
 
-        Dim As HBRUSH hBrushBkgnd = CreateSolidBrush(&h202020)
+        Dim As HBRUSH hBrushBkgnd = CreateSolidBrush(g_clrBgDeep)
         FillRect(hdcMem, @clientRc, hBrushBkgnd)
         DeleteObject(hBrushBkgnd)
 
-        Dim As HPEN hPenBorder = CreatePen(PS_SOLID, 1, &h1A1A1A)
+        Dim As HPEN hPenBorder = CreatePen(PS_SOLID, 1, g_clrDividerSubtle)
         Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdcMem, hPenBorder))
         MoveToEx(hdcMem, clientRc.left, clientRc.top, NULL)
         LineTo(hdcMem, clientRc.right, clientRc.top)
 
-        Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, &h444444)
+        Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, g_clrBorder)
         SelectObject(hdcMem, hPenSep)
 
         Dim As Integer numParts = SendMessageW(hWnd, SB_GETPARTS, 0, 0)

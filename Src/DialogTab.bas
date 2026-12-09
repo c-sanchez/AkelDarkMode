@@ -34,7 +34,7 @@ Function DialogTabSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
 
         FillRect(hdcMem, @rcBody, g_hbrDark)
 
-        Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+        Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, g_clrBorder)
         Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdcMem, hBorderPen))
         Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hdcMem, GetStockObject(NULL_BRUSH)))
         Rectangle(hdcMem, rcBody.left, rcBody.top, rcBody.right, rcBody.bottom)
@@ -56,11 +56,11 @@ Function DialogTabSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
           SendMessageW(hWnd, TCM_GETITEMRECT, i, Cast(LPARAM, @rcTab))
 
           If i <> curSel Then
-            Dim As HBRUSH hInact = CreateSolidBrush(&h202020)
+            Dim As HBRUSH hInact = CreateSolidBrush(g_clrBgDeep)
             FillRect(hdcMem, @rcTab, hInact)
             DeleteObject(hInact)
 
-            Dim As HPEN hTabBorder = CreatePen(PS_SOLID, 1, &h4A4A4A)
+            Dim As HPEN hTabBorder = CreatePen(PS_SOLID, 1, g_clrBorder)
             SelectObject(hdcMem, hTabBorder)
             MoveToEx(hdcMem, rcTab.left, rcTab.top, NULL)
             LineTo(hdcMem, rcTab.right - 1, rcTab.top)
@@ -90,7 +90,7 @@ Function DialogTabSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
           LineTo(hdcMem, rcTab.right - 1, rcTab.top)
           LineTo(hdcMem, rcTab.right - 1, rcBody.top)
 
-          Dim As HPEN hErase = CreatePen(PS_SOLID, 1, &h2B2B2B)
+          Dim As HPEN hErase = CreatePen(PS_SOLID, 1, g_clrBg)
           SelectObject(hdcMem, hErase)
           MoveToEx(hdcMem, rcTab.left + 1, rcBody.top, NULL)
           LineTo(hdcMem, rcTab.right - 1, rcBody.top)

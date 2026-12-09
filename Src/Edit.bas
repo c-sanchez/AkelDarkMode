@@ -27,7 +27,7 @@ Function EditSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam A
           End If
 
           If cx > 0 AndAlso cy > 0 Then
-            Dim As HBRUSH hbrBg = CreateSolidBrush(&h2B2B2B)
+            Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBg)
             Dim As RECT rLeft = Type(0, 0, cx, h)
             Dim As RECT rTop = Type(0, 0, w, cy)
             Dim As RECT rRight = Type(w - cx, 0, w, h)
@@ -39,7 +39,7 @@ Function EditSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam A
             FillRect(hdc, @rBottom, hbrBg)
             DeleteObject(hbrBg)
 
-            Dim As HBRUSH hbrBorder = CreateSolidBrush(&h4A4A4A)
+            Dim As HBRUSH hbrBorder = CreateSolidBrush(g_clrBorder)
             Dim As RECT rBLeft = Type(0, 0, 1, h)
             Dim As RECT rBTop = Type(0, 0, w, 1)
             Dim As RECT rBRight = Type(w - 1, 0, w, h)

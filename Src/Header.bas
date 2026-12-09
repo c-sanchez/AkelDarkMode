@@ -19,11 +19,11 @@ Function HeaderSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
         Dim As HBITMAP hbm = CreateCompatibleBitmap(hDC, clientRc.right - clientRc.left, clientRc.bottom - clientRc.top)
         Dim As HBITMAP ohbm = Cast(HBITMAP, SelectObject(hdcMem, hbm))
 
-        Dim As HBRUSH hBrush = CreateSolidBrush(&h252525)
+        Dim As HBRUSH hBrush = CreateSolidBrush(g_clrBgSurface)
         FillRect(hdcMem, @clientRc, hBrush)
         DeleteObject(hBrush)
 
-        Dim As HPEN hPenBorder = CreatePen(PS_SOLID, 1, &h404040)
+        Dim As HPEN hPenBorder = CreatePen(PS_SOLID, 1, g_clrBorder)
         Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdcMem, hPenBorder))
 
         Dim As Integer colCount = SendMessageW(hWnd, HDM_GETITEMCOUNT, 0, 0)

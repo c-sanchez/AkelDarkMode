@@ -67,7 +67,7 @@ Function NewTabProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPAR
         Dim As HBITMAP hBmp = CreateCompatibleBitmap(hDC, rcClient.right, rcClient.bottom)
         Dim As HBITMAP hOldBmp = Cast(HBITMAP, SelectObject(hMemDC, hBmp))
 
-        Dim As HBRUSH hbrBg = CreateSolidBrush(&h202020)
+        Dim As HBRUSH hbrBg = CreateSolidBrush(g_clrBgDeep)
         FillRect(hMemDC, @rcClient, hbrBg)
         DeleteObject(hbrBg)
 
@@ -91,13 +91,13 @@ Function NewTabProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPAR
           Dim As COLORREF clrText
 
           If isSel Then
-            clrTabBg = &h333333
+            clrTabBg = g_clrBtnBg
             clrText = &hFFFFFF
           ElseIf isHover Then
-            clrTabBg = &h2B2B2B
+            clrTabBg = g_clrBg
             clrText = &hE0E0E0
           Else
-            clrTabBg = &h222222
+            clrTabBg = g_clrTabInactive
             clrText = &h999999
           End If
 
@@ -113,7 +113,7 @@ Function NewTabProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPAR
             DeleteObject(hbrAccent)
           End If
 
-          Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, &h1A1A1A)
+          Dim As HPEN hPenSep = CreatePen(PS_SOLID, 1, g_clrDividerSubtle)
           Dim As HPEN oldPen = Cast(HPEN, SelectObject(hMemDC, hPenSep))
           MoveToEx(hMemDC, rcItem.right - 1, rcItem.top, NULL)
           LineTo(hMemDC, rcItem.right - 1, rcItem.bottom)
@@ -157,7 +157,7 @@ Function NewTabProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPAR
           End If
         Next i
 
-        Dim As HPEN hPenBorder = CreatePen(PS_SOLID, 1, &h2B2B2B)
+        Dim As HPEN hPenBorder = CreatePen(PS_SOLID, 1, g_clrBg)
         Dim As HPEN oldPen2 = Cast(HPEN, SelectObject(hMemDC, hPenBorder))
         MoveToEx(hMemDC, rcClient.left, rcClient.bottom - 1, NULL)
         LineTo(hMemDC, rcClient.right, rcClient.bottom - 1)

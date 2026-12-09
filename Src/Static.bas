@@ -152,7 +152,7 @@ Function StaticSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam
         
         FillRect(hDC, @rc, g_hbrDark)
         
-        Dim As HPEN hPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+        Dim As HPEN hPen = CreatePen(PS_SOLID, 1, g_clrBorder)
         Dim As HPEN oldPen = Cast(HPEN, SelectObject(hDC, hPen))
         MoveToEx(hDC, rc.left, rc.top, NULL)
         LineTo(hDC, rc.right, rc.top)
@@ -188,8 +188,8 @@ Function ColorSwatchSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal w
           Dim As Integer w = rc.right - rc.left
           Dim As Integer h = rc.bottom - rc.top
           
-          Dim As HPEN hBgPen = CreatePen(PS_SOLID, 1, &h2B2B2B)
-          Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+          Dim As HPEN hBgPen = CreatePen(PS_SOLID, 1, g_clrBg)
+          Dim As HPEN hBorderPen = CreatePen(PS_SOLID, 1, g_clrBorder)
           Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdc, hBgPen))
           Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hdc, GetStockObject(NULL_BRUSH)))
           
@@ -262,7 +262,7 @@ Function ColorSwatchSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal w
               
               Dim As COLORREF clr = IIf(ctrlId = 720, g_crBasic(idx), g_crCustom(idx))
               
-              Dim As HPEN hPen = CreatePen(PS_SOLID, 1, &h4A4A4A)
+              Dim As HPEN hPen = CreatePen(PS_SOLID, 1, g_clrBorder)
               Dim As HBRUSH hBrush = CreateSolidBrush(clr)
               Dim As HPEN oldPen = Cast(HPEN, SelectObject(hdcMem, hPen))
               Dim As HBRUSH oldBrush = Cast(HBRUSH, SelectObject(hdcMem, hBrush))

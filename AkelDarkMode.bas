@@ -6,6 +6,7 @@
 #include once "Src\Constants.bi"
 #include once "Src\Types.bi"
 #include once "Src\Globals.bas"
+#include once "Src\PopupMenu.bas"
 #include once "Src\SystemAPI.bas"
 #include once "Src\TabControl.bas"
 #include once "Src\StatusBar.bas"
@@ -37,11 +38,15 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
   End If
 
   hMainWndGlobal = pd->hMainWnd
+  hInstanceGlobal = pd->hInstanceDLL
 
   InitDarkModeAPIs()
 
   If lpMainProcData <> NULL Then
     bDarkModeActive = FALSE
+    UninstallDarkModeMenu()
+    UnhookPopupMenus()
+    UnhookMainWindow(hMainWndGlobal)
     UnhookDialogs()
     UnhookTabControl(TRUE)
     UnhookStatusBar(TRUE)
@@ -61,9 +66,8 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
     pd->nUnload = 0
   Else
     bDarkModeActive = TRUE
-    If g_hbrDark = NULL Then
-      g_hbrDark = CreateSolidBrush(&h2B2B2B)
-    End If
+    LoadDarkModeSettings()
+    ApplyDarkPalette()
     If g_gdiplusToken = 0 Then
       Dim As GdiplusStartupInput gdipInput
       gdipInput.GdiplusVersion = 1
@@ -71,6 +75,9 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
     End If
     lpMainProcData = NULL
     SendMessageW(hMainWndGlobal, AKD_SETMAINPROC, Cast(WPARAM, @NewMainProc), Cast(LPARAM, @lpMainProcData))
+    InstallDarkModeMenu(hMainWndGlobal)
+    HookMainWindow(hMainWndGlobal)
+    HookPopupMenus()
     HookDialogs()
     HookTabControl(hMainWndGlobal)
     HookStatusBar(hMainWndGlobal)
