@@ -315,6 +315,8 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
       SetWindowSubclass(hWndChild, @SampleBoxSubclassProc, 111, 0)
     ElseIf ctrlId = 720 OrElse ctrlId = 721 Then
       SetWindowSubclass(hWndChild, @ColorSwatchSubclassProc, 113, 0)
+    ElseIf (GetWindowLongW(hWndChild, GWL_EXSTYLE) And WS_EX_STATICEDGE) Then
+      SetWindowSubclass(hWndChild, @EditSubclassProc, 107, 0)
     End If
   End If
 
