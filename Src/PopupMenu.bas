@@ -136,7 +136,7 @@ Function HandleDarkOwnerDrawMenuItem(ByVal hWnd As HWND, ByVal uMsg As UINT, ByV
     Dim As Integer iconZoneEnd = w
     If firstNonBgX = -1 Then
       iconZoneEnd = w
-    ElseIf firstNonBgX > h Then
+    ElseIf firstNonBgX >= GetSystemMetrics(SM_CXMENUCHECK) Then
       iconZoneEnd = firstNonBgX
     Else
       Dim As Integer minIconW = IIf(h - 8 > 12, h - 8, 12)
