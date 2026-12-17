@@ -15,6 +15,7 @@
 #include once "Src\Button.bas"
 #include once "Src\ComboBox.bas"
 #include once "Src\Edit.bas"
+#include once "Src\HotKey.bas"
 #include once "Src\Header.bas"
 #include once "Src\ListView.bas"
 #include once "Src\Static.bas"

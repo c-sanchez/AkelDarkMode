@@ -319,6 +319,11 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
     SetWindowSubclass(hWndChild, @EditSubclassProc, 107, 0)
   End If
 
+  If lstrcmpiW(@className(0), WStr("msctls_hotkey32")) = 0 Then
+    SetWindowSubclass(hWndChild, @EditSubclassProc, 107, 0)
+    SetWindowSubclass(hWndChild, @HotKeySubclassProc, 120, 0)
+  End If
+
   If lstrcmpiW(@className(0), WStr("AkelEditW")) = 0 OrElse _
      lstrcmpiW(@className(0), WStr("AkelEditA")) = 0 OrElse _
      lstrcmpiW(@className(0), WStr("RichEdit20W")) = 0 OrElse _
