@@ -233,6 +233,30 @@ Function ComboBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
               DeleteObject(hPenSep)
               DeleteObject(hPenArrow)
             End If
+
+            Dim As LONG cbStyle = GetWindowLongW(hWnd, GWL_STYLE)
+            If (cbStyle And &h03) = CBS_DROPDOWNLIST AndAlso (cbStyle And (CBS_OWNERDRAWFIXED Or CBS_OWNERDRAWVARIABLE)) = 0 Then
+              Dim As Boolean isFocused = (GetFocus() = hWnd AndAlso SendMessageW(hWnd, CB_GETDROPPEDSTATE, 0, 0) = 0)
+              Dim As HBRUSH hbrItem = CreateSolidBrush(IIf(isFocused, g_clrMenuHot, g_clrBg))
+              FillRect(hDC, @cbi.rcItem, hbrItem)
+              DeleteObject(hbrItem)
+
+              Dim As Integer curSel = SendMessageW(hWnd, CB_GETCURSEL, 0, 0)
+              If curSel >= 0 AndAlso SendMessageW(hWnd, CB_GETLBTEXTLEN, curSel, 0) < 512 Then
+                Dim As WChar textBuf(512)
+                textBuf(0) = 0
+                SendMessageW(hWnd, CB_GETLBTEXT, curSel, Cast(LPARAM, @textBuf(0)))
+                Dim As HFONT hFont = Cast(HFONT, SendMessageW(hWnd, WM_GETFONT, 0, 0))
+                Dim As HFONT oldFont = NULL
+                If hFont Then oldFont = Cast(HFONT, SelectObject(hDC, hFont))
+                SetBkMode(hDC, TRANSPARENT)
+                SetTextColor(hDC, IIf(IsWindowEnabled(hWnd), IIf(isFocused, &hFFFFFF, &hE0E0E0), &h777777))
+                Dim As RECT rcText = cbi.rcItem
+                rcText.left += 2
+                DrawTextW(hDC, @textBuf(0), -1, @rcText, DT_LEFT Or DT_VCENTER Or DT_SINGLELINE Or DT_NOPREFIX Or DT_END_ELLIPSIS)
+                If oldFont Then SelectObject(hDC, oldFont)
+              End If
+            End If
           End If
           ReleaseDC(hWnd, hDC)
         End If

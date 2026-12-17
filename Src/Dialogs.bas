@@ -354,7 +354,11 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
 
   If lstrcmpiW(@className(0), WStr("ComboBox")) = 0 Then
     If _SetWindowTheme Then
-      _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+      If (GetWindowLongW(hWndChild, GWL_STYLE) And &h03) = CBS_DROPDOWNLIST Then
+        _SetWindowTheme(hWndChild, WStr("DarkMode_CFD"), NULL)
+      Else
+        _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+      End If
     End If
     If _AllowDarkModeForWindow Then
       _AllowDarkModeForWindow(hWndChild, TRUE)
