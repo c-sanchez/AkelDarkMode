@@ -335,7 +335,8 @@ Sub ApplyThemeToEditWindow(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
 
   Dim As WChar className(63)
   GetClassNameW(hWnd, @className(0), 64)
-  If lstrcmpiW(@className(0), WStr("RichEdit20W")) = 0 OrElse lstrcmpiW(@className(0), WStr("RichEdit20A")) = 0 Then
+  If lstrcmpiW(@className(0), WStr("RichEdit20W")) = 0 OrElse lstrcmpiW(@className(0), WStr("RichEdit20A")) = 0 OrElse _
+     lstrcmpiW(@className(0), WStr("AkelEditW")) = 0 OrElse lstrcmpiW(@className(0), WStr("AkelEditA")) = 0 Then
     If isDark Then
       Dim As MY_AECOLORS aec
       aec.dwFlags = AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK
