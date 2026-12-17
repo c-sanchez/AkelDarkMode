@@ -77,6 +77,7 @@ To compile the plugin from source:
 * **Vanilla Focus:** Tested primarily on clean/vanilla AkelPad installations.
 * **Third-Party Plugins:** Compatibility with complex dockable panels (e.g., *Explorer*, *Coder*, *ToolBar*) has not yet been fully audited and may require additional subclassing routines or exclusions.
 * **Edge-case Controls:** Some custom-drawn controls in third-party dialogs might still show light backgrounds.
+* **LineBoard:** The line number panel keeps its own colors and is not recolored by dark mode. Pick dark colors in the *LineBoard* settings, or enable *Use Coder themes* there and select a dark *Coder* theme (applies to files with syntax highlighting).
 
 ---
 
