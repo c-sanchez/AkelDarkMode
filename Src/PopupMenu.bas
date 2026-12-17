@@ -528,6 +528,125 @@ Sub RedrawAmoledPopupClient(ByVal hWnd As HWND)
   ReleaseDC(hWnd, hDC)
 End Sub
 
+Sub DrawMenuScrollStrip(ByVal hdc As HDC, ByVal rcStrip As RECT, ByVal fillBg As Boolean, ByVal fillEmpty As Boolean)
+  Dim As Integer w = rcStrip.right - rcStrip.left
+  Dim As Integer h = rcStrip.bottom - rcStrip.top
+  If w <= 0 OrElse h <= 0 Then Exit Sub
+  Dim As HDC hMemDC = CreateCompatibleDC(hdc)
+  Dim As BITMAPINFO bmi
+  bmi.bmiHeader.biSize = SizeOf(BITMAPINFOHEADER)
+  bmi.bmiHeader.biWidth = w
+  bmi.bmiHeader.biHeight = -h
+  bmi.bmiHeader.biPlanes = 1
+  bmi.bmiHeader.biBitCount = 32
+  bmi.bmiHeader.biCompression = BI_RGB
+  Dim As Any Ptr pBits = NULL
+  Dim As HBITMAP hbm = CreateDIBSection(hdc, @bmi, DIB_RGB_COLORS, @pBits, NULL, 0)
+  If hMemDC = NULL OrElse hbm = NULL OrElse pBits = NULL Then
+    If hbm <> NULL Then DeleteObject(hbm)
+    If hMemDC <> NULL Then DeleteDC(hMemDC)
+    If fillEmpty Then FillRect(hdc, @rcStrip, g_hbrDark)
+    Exit Sub
+  End If
+  Dim As HBITMAP ohbm = Cast(HBITMAP, SelectObject(hMemDC, hbm))
+  BitBlt(hMemDC, 0, 0, w, h, hdc, rcStrip.left, rcStrip.top, SRCCOPY)
+  GdiFlush()
+
+  Dim As DWORD Ptr pxPtr = Cast(DWORD Ptr, pBits)
+  Dim As COLORREF face = GetSysColor(COLOR_MENU)
+  Dim As DWORD facePx = ((face And 255) Shl 16) Or (face And &hFF00) Or ((face Shr 16) And 255)
+  Dim As Integer bl = w, bt = h, br = -1, bb = -1, faceCount = 0
+  For y As Integer = 0 To h - 1
+    For x As Integer = 0 To w - 1
+      If (pxPtr[y * w + x] And &hFFFFFF) = facePx Then
+        faceCount += 1
+        If x < bl Then bl = x
+        If x > br Then br = x
+        If y < bt Then bt = y
+        If y > bb Then bb = y
+      End If
+    Next x
+  Next y
+
+  If faceCount > 0 AndAlso faceCount * 2 >= (br - bl + 1) * (bb - bt + 1) Then
+    Dim As DWORD stripPx
+    If fillBg Then
+      stripPx = ((g_clrBg And 255) Shl 16) Or (g_clrBg And &hFF00) Or ((g_clrBg Shr 16) And 255)
+    ElseIf bl > 0 Then
+      stripPx = pxPtr[bt * w + bl - 1] And &hFFFFFF
+    ElseIf br < w - 1 Then
+      stripPx = pxPtr[bt * w + br + 1] And &hFFFFFF
+    Else
+      stripPx = ((g_clrBg And 255) Shl 16) Or (g_clrBg And &hFF00) Or ((g_clrBg Shr 16) And 255)
+    End If
+    Dim As Integer stripR = (stripPx Shr 16) And 255
+    Dim As Integer stripG = (stripPx Shr 8) And 255
+    Dim As Integer stripB = stripPx And 255
+    Dim As Integer faceL = ((face And 255) * 30 + ((face Shr 8) And 255) * 59 + ((face Shr 16) And 255) * 11) \ 100
+    If faceL < 1 Then faceL = 1
+    For y As Integer = 0 To h - 1
+      For x As Integer = 0 To w - 1
+        If x >= bl AndAlso x <= br AndAlso y >= bt AndAlso y <= bb Then
+          Dim As DWORD c = pxPtr[y * w + x] And &hFFFFFF
+          If c = facePx Then
+            pxPtr[y * w + x] = stripPx
+          Else
+            Dim As Integer l = (((c Shr 16) And 255) * 30 + ((c Shr 8) And 255) * 59 + (c And 255) * 11) \ 100
+            If l > faceL Then l = faceL
+            Dim As Integer k = faceL - l
+            Dim As Integer nr = stripR + ((&hE0 - stripR) * k) \ faceL
+            Dim As Integer ng = stripG + ((&hE0 - stripG) * k) \ faceL
+            Dim As Integer nb = stripB + ((&hE0 - stripB) * k) \ faceL
+            pxPtr[y * w + x] = (Cast(DWORD, nr) Shl 16) Or (Cast(DWORD, ng) Shl 8) Or Cast(DWORD, nb)
+          End If
+        ElseIf fillBg Then
+          pxPtr[y * w + x] = stripPx
+        End If
+      Next x
+    Next y
+    BitBlt(hdc, rcStrip.left, rcStrip.top, w, h, hMemDC, 0, 0, SRCCOPY)
+  ElseIf fillEmpty Then
+    FillRect(hdc, @rcStrip, g_hbrDark)
+  End If
+
+  SelectObject(hMemDC, ohbm)
+  DeleteObject(hbm)
+  DeleteDC(hMemDC)
+End Sub
+
+Function IsLightMenuFrame(ByVal hdc As HDC) As Boolean
+  If g_bAmoledTheme <> FALSE Then Return True
+  Dim As COLORREF probe = GetPixel(hdc, 1, 1)
+  Return Not ((probe And &hFF) < 100 AndAlso ((probe Shr 8) And &hFF) < 100 AndAlso ((probe Shr 16) And &hFF) < 100)
+End Function
+
+Sub DrawMenuScrollArrows(ByVal hWnd As HWND, ByVal hdc As HDC, ByVal fillBg As Boolean, ByVal fillEmpty As Boolean)
+  Dim As RECT rcWin, rcCli
+  GetWindowRect(hWnd, @rcWin)
+  GetClientRect(hWnd, @rcCli)
+  MapWindowPoints(hWnd, NULL, Cast(POINT Ptr, @rcCli), 2)
+  Dim As Integer h = rcWin.bottom - rcWin.top
+  Dim As Integer frame = rcCli.left - rcWin.left
+  Dim As Integer topH = rcCli.top - rcWin.top
+  Dim As Integer rightX = rcCli.right - rcWin.left
+  Dim As Integer botY = rcCli.bottom - rcWin.top
+  If topH > frame Then
+    Dim As RECT rTop = Type(frame, frame, rightX, topH)
+    DrawMenuScrollStrip(hdc, rTop, fillBg, fillEmpty)
+  End If
+  If botY < h - frame Then
+    Dim As RECT rBot = Type(frame, botY, rightX, h - frame)
+    DrawMenuScrollStrip(hdc, rBot, fillBg, fillEmpty)
+  End If
+End Sub
+
+Sub RedrawMenuScrollArrows(ByVal hWnd As HWND)
+  Dim As HDC hdc = GetWindowDC(hWnd)
+  If hdc = NULL Then Exit Sub
+  DrawMenuScrollArrows(hWnd, hdc, IsLightMenuFrame(hdc), False)
+  ReleaseDC(hWnd, hdc)
+End Sub
+
 Sub PaintDarkPopupMenuNC(ByVal hWnd As HWND, ByVal hdc As HDC)
   Dim As RECT rcWin, rcCli
   GetWindowRect(hWnd, @rcWin)
@@ -538,12 +657,9 @@ Sub PaintDarkPopupMenuNC(ByVal hWnd As HWND, ByVal hdc As HDC)
   Dim As Integer h = rcWin.bottom - rcWin.top
   If w <= 2 OrElse h <= 2 Then Exit Sub
 
-  If g_bAmoledTheme = FALSE Then
-    Dim As COLORREF probe = GetPixel(hdc, 1, 1)
-    If (probe And &hFF) < 100 AndAlso ((probe Shr 8) And &hFF) < 100 AndAlso ((probe Shr 16) And &hFF) < 100 Then
-      Exit Sub
-    End If
-  End If
+  Dim As Boolean fillBg = IsLightMenuFrame(hdc)
+  DrawMenuScrollArrows(hWnd, hdc, fillBg, fillBg)
+  If Not fillBg Then Exit Sub
 
   Dim As Integer leftW = rcCli.left - rcWin.left
   Dim As Integer topH = rcCli.top - rcWin.top
@@ -555,7 +671,7 @@ Sub PaintDarkPopupMenuNC(ByVal hWnd As HWND, ByVal hdc As HDC)
     FillRect(hdc, @rL, g_hbrDark)
   End If
   If topH > 0 Then
-    Dim As RECT rT = Type(0, 0, w, topH)
+    Dim As RECT rT = Type(0, 0, w, IIf(topH > leftW, leftW, topH))
     FillRect(hdc, @rT, g_hbrDark)
   End If
   If rightX < w Then
@@ -563,7 +679,7 @@ Sub PaintDarkPopupMenuNC(ByVal hWnd As HWND, ByVal hdc As HDC)
     FillRect(hdc, @rR, g_hbrDark)
   End If
   If botY < h Then
-    Dim As RECT rB = Type(0, botY, w, h)
+    Dim As RECT rB = Type(0, IIf(h - leftW > botY, h - leftW, botY), w, h)
     FillRect(hdc, @rB, g_hbrDark)
   End If
 
@@ -626,8 +742,12 @@ Function PopupMenuSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
             If hMemDC <> NULL Then DeleteDC(hMemDC)
           End If
           EndPaint(hWnd, @ps)
+          RedrawMenuScrollArrows(hWnd)
           Return 0
         End If
+        Dim As LRESULT lResPaint = DefSubclassProc(hWnd, uMsg, wParam, lParam)
+        RedrawMenuScrollArrows(hWnd)
+        Return lResPaint
 
       Case WM_PRINTCLIENT
         Dim As LRESULT lRes = DefSubclassProc(hWnd, uMsg, wParam, lParam)
@@ -643,6 +763,7 @@ Function PopupMenuSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
         If g_bAmoledTheme <> FALSE Then
           RedrawAmoledPopupClient(hWnd)
         End If
+        RedrawMenuScrollArrows(hWnd)
         Return lRes
 
       Case WM_NCPAINT
