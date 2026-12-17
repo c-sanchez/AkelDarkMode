@@ -271,6 +271,25 @@ Function IsMessageBoxDialog(ByVal hWnd As HWND) As WINBOOL
   Return TRUE
 End Function
 
+Sub DarkenTreeView(ByVal hWndChild As HWND)
+  If GetPropW(hWndChild, WStr("DarkTvSaved")) = NULL Then
+    SetPropW(hWndChild, WStr("DarkTvBk"), Cast(HANDLE, SendMessageW(hWndChild, TVM_GETBKCOLOR, 0, 0)))
+    SetPropW(hWndChild, WStr("DarkTvText"), Cast(HANDLE, SendMessageW(hWndChild, TVM_GETTEXTCOLOR, 0, 0)))
+    SetPropW(hWndChild, WStr("DarkTvLine"), Cast(HANDLE, SendMessageW(hWndChild, TVM_GETLINECOLOR, 0, 0)))
+    SetPropW(hWndChild, WStr("DarkTvSaved"), Cast(HANDLE, 1))
+  End If
+  If _SetWindowTheme Then
+    _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+  End If
+  If _AllowDarkModeForWindow Then
+    _AllowDarkModeForWindow(hWndChild, TRUE)
+  End If
+  SendMessageW(hWndChild, TVM_SETBKCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
+  SendMessageW(hWndChild, TVM_SETTEXTCOLOR, 0, Cast(LPARAM, &hE0E0E0))
+  SendMessageW(hWndChild, TVM_SETLINECOLOR, 0, Cast(LPARAM, g_clrBorder))
+  SetWindowSubclass(hWndChild, @ListBoxSubclassProc, 112, 0)
+End Sub
+
 Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
   Dim As WChar className(63)
   GetClassNameW(hWndChild, @className(0), 64)
@@ -385,6 +404,10 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
 
   If lstrcmpiW(@className(0), WStr("SysTabControl32")) = 0 Then
     SetWindowSubclass(hWndChild, @DialogTabSubclassProc, 109, 0)
+  End If
+
+  If lstrcmpiW(@className(0), WStr("SysTreeView32")) = 0 Then
+    DarkenTreeView(hWndChild)
   End If
 
   If lstrcmpiW(@className(0), WStr("SysListView32")) = 0 Then
@@ -1071,8 +1094,21 @@ Function CBTProc(ByVal nCode As Integer, ByVal wParam As WPARAM, ByVal lParam As
 End Function
 End Extern
 
+Function EnumDarkenTreeViewProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
+  Dim As WChar className(63)
+  GetClassNameW(hWndChild, @className(0), 64)
+  If lstrcmpiW(@className(0), WStr("SysTreeView32")) = 0 Then DarkenTreeView(hWndChild)
+  Return TRUE
+End Function
+
 Function EnumHookDockProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
-  If IsDockDialog(hWndChild) Then HookDarkDialog(hWndChild)
+  If IsDockDialog(hWndChild) Then
+    If GetPropW(hWndChild, WStr("OldDlgProc")) <> NULL Then
+      EnumChildWindows(hWndChild, Cast(WNDENUMPROC, @EnumDarkenTreeViewProc), 0)
+    Else
+      HookDarkDialog(hWndChild)
+    End If
+  End If
   Return TRUE
 End Function
 
@@ -1084,6 +1120,35 @@ Sub HookDialogs()
     hHookDlgEvent = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, hInstanceGlobal, Cast(WINEVENTPROC, @DialogWinEventProc), GetCurrentProcessId(), 0, WINEVENT_INCONTEXT)
   End If
   EnumChildWindows(hMainWndGlobal, Cast(WNDENUMPROC, @EnumHookDockProc), 0)
+End Sub
+
+Function EnumRestoreTreeViewProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
+  If GetPropW(hWndChild, WStr("DarkTvSaved")) <> NULL Then
+    SendMessageW(hWndChild, TVM_SETBKCOLOR, 0, Cast(LPARAM, GetPropW(hWndChild, WStr("DarkTvBk"))))
+    SendMessageW(hWndChild, TVM_SETTEXTCOLOR, 0, Cast(LPARAM, GetPropW(hWndChild, WStr("DarkTvText"))))
+    SendMessageW(hWndChild, TVM_SETLINECOLOR, 0, Cast(LPARAM, GetPropW(hWndChild, WStr("DarkTvLine"))))
+    If _AllowDarkModeForWindow Then
+      _AllowDarkModeForWindow(hWndChild, FALSE)
+    End If
+    If _SetWindowTheme Then
+      _SetWindowTheme(hWndChild, NULL, NULL)
+    End If
+    RemovePropW(hWndChild, WStr("DarkTvBk"))
+    RemovePropW(hWndChild, WStr("DarkTvText"))
+    RemovePropW(hWndChild, WStr("DarkTvLine"))
+    RemovePropW(hWndChild, WStr("DarkTvSaved"))
+    InvalidateRect(hWndChild, NULL, TRUE)
+  End If
+  Return TRUE
+End Function
+
+Function EnumRestoreTreeViewTopProc stdcall(ByVal hWnd As HWND, ByVal lParam As LPARAM) As WINBOOL
+  EnumChildWindows(hWnd, Cast(WNDENUMPROC, @EnumRestoreTreeViewProc), 0)
+  Return TRUE
+End Function
+
+Sub RestoreTreeViews()
+  EnumThreadWindows(GetCurrentThreadId(), Cast(WNDENUMPROC, @EnumRestoreTreeViewTopProc), 0)
 End Sub
 
 Sub UnhookDialogs()
