@@ -278,9 +278,16 @@ Function HandleDarkOwnerDrawMenuItem(ByVal hWnd As HWND, ByVal uMsg As UINT, ByV
           Dim As Integer r = (c Shr 16) And 255
           Dim As Integer g = (c Shr 8) And 255
           Dim As Integer b = c And 255
-          Dim As Integer nr = tBgR + ((nBgR - r) * fgSpan) \ nBgR
-          Dim As Integer ng = tBgR + ((nBgG - g) * fgSpan) \ nBgG
-          Dim As Integer nb = tBgR + ((nBgB - b) * fgSpan) \ nBgB
+          Dim As Integer nr, ng, nb
+          If r > nBgR AndAlso g > nBgG AndAlso b > nBgB Then
+            nr = tBgR + ((r - nBgR) * (255 - tBgR)) \ (255 - nBgR)
+            ng = tBgR + ((g - nBgG) * (255 - tBgR)) \ (255 - nBgG)
+            nb = tBgR + ((b - nBgB) * (255 - tBgR)) \ (255 - nBgB)
+          Else
+            nr = tBgR + ((nBgR - r) * fgSpan) \ nBgR
+            ng = tBgR + ((nBgG - g) * fgSpan) \ nBgG
+            nb = tBgR + ((nBgB - b) * fgSpan) \ nBgB
+          End If
           If nr < 0 Then
             nr = 0
           ElseIf nr > 255 Then
