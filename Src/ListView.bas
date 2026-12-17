@@ -59,6 +59,11 @@ Function ListViewSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPar
         
       Case LVM_SETTEXTCOLOR
         Return DefSubclassProc(hWnd, uMsg, wParam, Cast(LPARAM, &hFFFFFF))
+
+      Case WM_PAINT
+        If DefSubclassProc(hWnd, LVM_GETSELECTEDCOLUMN, 0, 0) <> -1 Then
+          DefSubclassProc(hWnd, LVM_SETSELECTEDCOLUMN, Cast(WPARAM, -1), 0)
+        End If
         
       Case WM_ERASEBKGND
         Dim As HDC hDC = Cast(HDC, wParam)
