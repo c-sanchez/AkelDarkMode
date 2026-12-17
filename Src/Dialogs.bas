@@ -327,6 +327,9 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
         _SetWindowTheme(hWndChild, WStr(""), WStr(""))
       End If
       SetWindowSubclass(hWndChild, @ButtonSubclassProc, 105, 0)
+    Else
+      HookAkelDrawnButton(hWndChild)
+      SetWindowSubclass(hWndChild, @OwnerButtonSubclassProc, 121, 0)
     End If
   End If
 
@@ -789,6 +792,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
           Return HandleDarkOwnerDrawMenuItem(hWnd, uMsg, wParam, lParam, oldProc, False)
         End If
         If pdis->CtlType = ODT_BUTTON Then
+          SetPropW(pdis->hwndItem, WStr("DarkDrawItemSeen"), Cast(HANDLE, 1))
           Dim As LRESULT lRes = CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
 
           Dim As RECT rc = pdis->rcItem
