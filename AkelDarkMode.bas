@@ -41,6 +41,9 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
   hMainWndGlobal = pd->hMainWnd
   hInstanceGlobal = pd->hInstanceDLL
 
+  Dim As HMODULE hSelf = NULL
+  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS Or GET_MODULE_HANDLE_EX_FLAG_PIN, Cast(LPCWSTR, hInstanceGlobal), @hSelf)
+
   InitDarkModeAPIs()
 
   If lpMainProcData <> NULL Then
