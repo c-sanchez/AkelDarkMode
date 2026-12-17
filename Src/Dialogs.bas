@@ -1003,6 +1003,39 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
   Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
 End Function
 
+Sub HookDarkDialog(ByVal hWnd As HWND)
+  If GetPropW(hWnd, WStr("OldDlgProc")) = NULL Then
+    RefreshTitleBarThemeColor(hWnd, TRUE)
+    Dim As WNDPROC oldProc = Cast(WNDPROC, SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, @DialogProcHook)))
+    If oldProc <> NULL Then
+      SetPropW(hWnd, WStr("OldDlgProc"), Cast(HANDLE, oldProc))
+    End If
+    EnumChildWindows(hWnd, Cast(WNDENUMPROC, @EnumDlgChildProc), 0)
+    SetTimer(hWnd, 1001, 20, NULL)
+  End If
+End Sub
+
+Function IsDockDialog(ByVal hWnd As HWND) As WINBOOL
+  If GetParent(hWnd) <> hMainWndGlobal Then Return FALSE
+  If (GetWindowLongW(hWnd, GWL_STYLE) And WS_CHILD) = 0 Then Return FALSE
+  Dim As WChar className(63)
+  GetClassNameW(hWnd, @className(0), 64)
+  Return (lstrcmpiW(@className(0), WStr("#32770")) = 0)
+End Function
+
+Sub DialogWinEventProc(ByVal hWinEventHook As HWINEVENTHOOK, ByVal dwEvent As DWORD, ByVal hWnd As HWND, ByVal idObject As LONG, ByVal idChild As LONG, ByVal idEventThread As DWORD, ByVal dwmsEventTime As DWORD)
+  If dwEvent = EVENT_OBJECT_SHOW AndAlso idObject = OBJID_WINDOW AndAlso bDarkModeActive Then
+    If GetWindowThreadProcessId(hWnd, NULL) <> GetWindowThreadProcessId(hMainWndGlobal, NULL) OrElse IsDockDialog(hWnd) OrElse _
+       GetPropW(GetParent(hWnd), WStr("OldDlgProc")) <> NULL Then
+      Dim As WChar className(63)
+      GetClassNameW(hWnd, @className(0), 64)
+      If lstrcmpiW(@className(0), WStr("#32770")) = 0 Then
+        HookDarkDialog(hWnd)
+      End If
+    End If
+  End If
+End Sub
+
 Function CBTProc(ByVal nCode As Integer, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
   If nCode = HCBT_CREATEWND AndAlso bDarkModeActive Then
     Dim As HWND hWnd = Cast(HWND, wParam)
@@ -1022,30 +1055,35 @@ Function CBTProc(ByVal nCode As Integer, ByVal wParam As WPARAM, ByVal lParam As
     Dim As WChar className(63)
     GetClassNameW(hWnd, @className(0), 64)
     If lstrcmpiW(@className(0), WStr("#32770")) = 0 Then
-      If GetPropW(hWnd, WStr("OldDlgProc")) = NULL Then
-        RefreshTitleBarThemeColor(hWnd, TRUE)
-        Dim As WNDPROC oldProc = Cast(WNDPROC, SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, @DialogProcHook)))
-        If oldProc <> NULL Then
-          SetPropW(hWnd, WStr("OldDlgProc"), Cast(HANDLE, oldProc))
-        End If
-        EnumChildWindows(hWnd, Cast(WNDENUMPROC, @EnumDlgChildProc), 0)
-        SetTimer(hWnd, 1001, 20, NULL)
-      End If
+      HookDarkDialog(hWnd)
     End If
   End If
   Return CallNextHookEx(hHookCBT, nCode, wParam, lParam)
 End Function
 End Extern
 
+Function EnumHookDockProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
+  If IsDockDialog(hWndChild) Then HookDarkDialog(hWndChild)
+  Return TRUE
+End Function
+
 Sub HookDialogs()
   If hHookCBT = NULL Then
     hHookCBT = SetWindowsHookExW(WH_CBT, Cast(HOOKPROC, @CBTProc), NULL, GetCurrentThreadId())
   End If
+  If hHookDlgEvent = NULL Then
+    hHookDlgEvent = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, hInstanceGlobal, Cast(WINEVENTPROC, @DialogWinEventProc), GetCurrentProcessId(), 0, WINEVENT_INCONTEXT)
+  End If
+  EnumChildWindows(hMainWndGlobal, Cast(WNDENUMPROC, @EnumHookDockProc), 0)
 End Sub
 
 Sub UnhookDialogs()
   If hHookCBT <> NULL Then
     UnhookWindowsHookEx(hHookCBT)
     hHookCBT = NULL
+  End If
+  If hHookDlgEvent <> NULL Then
+    UnhookWinEvent(hHookDlgEvent)
+    hHookDlgEvent = NULL
   End If
 End Sub
