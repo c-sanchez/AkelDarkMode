@@ -21,7 +21,7 @@ Function EditSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam A
           If (exStyle And WS_EX_CLIENTEDGE) Then
             cx = GetSystemMetrics(SM_CXEDGE)
             cy = GetSystemMetrics(SM_CYEDGE)
-          ElseIf (style And WS_BORDER) Then
+          ElseIf (style And WS_BORDER) OrElse (exStyle And WS_EX_STATICEDGE) Then
             cx = GetSystemMetrics(SM_CXBORDER)
             cy = GetSystemMetrics(SM_CYBORDER)
           End If

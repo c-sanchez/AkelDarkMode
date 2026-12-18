@@ -51,3 +51,4 @@ Dim Shared hStatusGlobal As HWND = NULL
 Dim Shared lpOldStatusProc As WNDPROC = NULL
 
 Dim Shared hHookCBT As HHOOK = NULL
+Dim Shared hHookDlgEvent As HWINEVENTHOOK = NULL

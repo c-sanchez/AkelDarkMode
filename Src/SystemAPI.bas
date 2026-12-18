@@ -335,10 +335,11 @@ Sub ApplyThemeToEditWindow(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
 
   Dim As WChar className(63)
   GetClassNameW(hWnd, @className(0), 64)
-  If lstrcmpiW(@className(0), WStr("RichEdit20W")) = 0 OrElse lstrcmpiW(@className(0), WStr("RichEdit20A")) = 0 Then
+  If lstrcmpiW(@className(0), WStr("RichEdit20W")) = 0 OrElse lstrcmpiW(@className(0), WStr("RichEdit20A")) = 0 OrElse _
+     lstrcmpiW(@className(0), WStr("AkelEditW")) = 0 OrElse lstrcmpiW(@className(0), WStr("AkelEditA")) = 0 Then
     If isDark Then
       Dim As MY_AECOLORS aec
-      aec.dwFlags = AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK
+      aec.dwFlags = AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK Or AECLR_ACTIVELINEBORDER
       aec.crCaret = &hE0E0E0
       aec.crBasicText = &hE0E0E0
       aec.crBasicBk = g_clrBgDeep
@@ -346,6 +347,7 @@ Sub ApplyThemeToEditWindow(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
       aec.crSelBk = g_clrBorder
       aec.crActiveLineText = &hE0E0E0
       aec.crActiveLineBk = g_clrActiveLine
+      aec.crActiveLineBorder = g_clrGrid
       SendMessageW(hWnd, AEM_SETCOLORS, 0, Cast(LPARAM, @aec))
 
       SendMessageW(hWnd, EM_SETBKGNDCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
@@ -358,7 +360,7 @@ Sub ApplyThemeToEditWindow(ByVal hWnd As HWND, ByVal isDark As WINBOOL)
       SendMessageW(hWnd, EM_SETCHARFORMAT, SCF_ALL, Cast(LPARAM, @cf))
     Else
       Dim As MY_AECOLORS aec
-      aec.dwFlags = AECLR_DEFAULT Or AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK
+      aec.dwFlags = AECLR_DEFAULT Or AECLR_CARET Or AECLR_BASICTEXT Or AECLR_BASICBK Or AECLR_SELTEXT Or AECLR_SELBK Or AECLR_ACTIVELINETEXT Or AECLR_ACTIVELINEBK Or AECLR_ACTIVELINEBORDER
       SendMessageW(hWnd, AEM_SETCOLORS, 0, Cast(LPARAM, @aec))
 
       SendMessageW(hWnd, EM_SETBKGNDCOLOR, 1, 0)

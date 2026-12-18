@@ -271,6 +271,50 @@ Function IsMessageBoxDialog(ByVal hWnd As HWND) As WINBOOL
   Return TRUE
 End Function
 
+Sub DarkenComboBoxTheme(ByVal hWndChild As HWND)
+  If _SetWindowTheme Then
+    If (GetWindowLongW(hWndChild, GWL_STYLE) And &h03) = CBS_DROPDOWNLIST Then
+      _SetWindowTheme(hWndChild, WStr("DarkMode_CFD"), NULL)
+      SetPropW(hWndChild, WStr("DarkComboCfd"), Cast(HANDLE, 1))
+    Else
+      _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+    End If
+  End If
+  If _AllowDarkModeForWindow Then
+    _AllowDarkModeForWindow(hWndChild, TRUE)
+  End If
+End Sub
+
+Sub DarkenTrackBar(ByVal hWndChild As HWND)
+  If _SetWindowTheme Then
+    _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+  End If
+  If _AllowDarkModeForWindow Then
+    _AllowDarkModeForWindow(hWndChild, TRUE)
+  End If
+  SetPropW(hWndChild, WStr("DarkTrackBar"), Cast(HANDLE, 1))
+  InvalidateRect(hWndChild, NULL, TRUE)
+End Sub
+
+Sub DarkenTreeView(ByVal hWndChild As HWND)
+  If GetPropW(hWndChild, WStr("DarkTvSaved")) = NULL Then
+    SetPropW(hWndChild, WStr("DarkTvBk"), Cast(HANDLE, SendMessageW(hWndChild, TVM_GETBKCOLOR, 0, 0)))
+    SetPropW(hWndChild, WStr("DarkTvText"), Cast(HANDLE, SendMessageW(hWndChild, TVM_GETTEXTCOLOR, 0, 0)))
+    SetPropW(hWndChild, WStr("DarkTvLine"), Cast(HANDLE, SendMessageW(hWndChild, TVM_GETLINECOLOR, 0, 0)))
+    SetPropW(hWndChild, WStr("DarkTvSaved"), Cast(HANDLE, 1))
+  End If
+  If _SetWindowTheme Then
+    _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+  End If
+  If _AllowDarkModeForWindow Then
+    _AllowDarkModeForWindow(hWndChild, TRUE)
+  End If
+  SendMessageW(hWndChild, TVM_SETBKCOLOR, 0, Cast(LPARAM, g_clrBgDeep))
+  SendMessageW(hWndChild, TVM_SETTEXTCOLOR, 0, Cast(LPARAM, &hE0E0E0))
+  SendMessageW(hWndChild, TVM_SETLINECOLOR, 0, Cast(LPARAM, g_clrBorder))
+  SetWindowSubclass(hWndChild, @ListBoxSubclassProc, 112, 0)
+End Sub
+
 Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
   Dim As WChar className(63)
   GetClassNameW(hWndChild, @className(0), 64)
@@ -296,6 +340,8 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
       SetWindowSubclass(hWndChild, @SampleBoxSubclassProc, 111, 0)
     ElseIf ctrlId = 720 OrElse ctrlId = 721 Then
       SetWindowSubclass(hWndChild, @ColorSwatchSubclassProc, 113, 0)
+    ElseIf (GetWindowLongW(hWndChild, GWL_EXSTYLE) And WS_EX_STATICEDGE) Then
+      SetWindowSubclass(hWndChild, @EditSubclassProc, 107, 0)
     End If
   End If
 
@@ -306,6 +352,9 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
         _SetWindowTheme(hWndChild, WStr(""), WStr(""))
       End If
       SetWindowSubclass(hWndChild, @ButtonSubclassProc, 105, 0)
+    Else
+      HookAkelDrawnButton(hWndChild)
+      SetWindowSubclass(hWndChild, @OwnerButtonSubclassProc, 121, 0)
     End If
   End If
 
@@ -317,6 +366,11 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
       _AllowDarkModeForWindow(hWndChild, TRUE)
     End If
     SetWindowSubclass(hWndChild, @EditSubclassProc, 107, 0)
+  End If
+
+  If lstrcmpiW(@className(0), WStr("msctls_hotkey32")) = 0 Then
+    SetWindowSubclass(hWndChild, @EditSubclassProc, 107, 0)
+    SetWindowSubclass(hWndChild, @HotKeySubclassProc, 120, 0)
   End If
 
   If lstrcmpiW(@className(0), WStr("AkelEditW")) = 0 OrElse _
@@ -348,12 +402,7 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
   End If
 
   If lstrcmpiW(@className(0), WStr("ComboBox")) = 0 Then
-    If _SetWindowTheme Then
-      _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
-    End If
-    If _AllowDarkModeForWindow Then
-      _AllowDarkModeForWindow(hWndChild, TRUE)
-    End If
+    DarkenComboBoxTheme(hWndChild)
     SetWindowSubclass(hWndChild, @ComboBoxSubclassProc, 108, 0)
   End If
 
@@ -376,6 +425,14 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
 
   If lstrcmpiW(@className(0), WStr("SysTabControl32")) = 0 Then
     SetWindowSubclass(hWndChild, @DialogTabSubclassProc, 109, 0)
+  End If
+
+  If lstrcmpiW(@className(0), WStr("msctls_trackbar32")) = 0 Then
+    DarkenTrackBar(hWndChild)
+  End If
+
+  If lstrcmpiW(@className(0), WStr("SysTreeView32")) = 0 Then
+    DarkenTreeView(hWndChild)
   End If
 
   If lstrcmpiW(@className(0), WStr("SysListView32")) = 0 Then
@@ -755,6 +812,7 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
           Return HandleDarkOwnerDrawMenuItem(hWnd, uMsg, wParam, lParam, oldProc, False)
         End If
         If pdis->CtlType = ODT_BUTTON Then
+          SetPropW(pdis->hwndItem, WStr("DarkDrawItemSeen"), Cast(HANDLE, 1))
           Dim As LRESULT lRes = CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
 
           Dim As RECT rc = pdis->rcItem
@@ -1003,6 +1061,39 @@ Function DialogProcHook(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As 
   Return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam)
 End Function
 
+Sub HookDarkDialog(ByVal hWnd As HWND)
+  If GetPropW(hWnd, WStr("OldDlgProc")) = NULL Then
+    RefreshTitleBarThemeColor(hWnd, TRUE)
+    Dim As WNDPROC oldProc = Cast(WNDPROC, SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, @DialogProcHook)))
+    If oldProc <> NULL Then
+      SetPropW(hWnd, WStr("OldDlgProc"), Cast(HANDLE, oldProc))
+    End If
+    EnumChildWindows(hWnd, Cast(WNDENUMPROC, @EnumDlgChildProc), 0)
+    SetTimer(hWnd, 1001, 20, NULL)
+  End If
+End Sub
+
+Function IsDockDialog(ByVal hWnd As HWND) As WINBOOL
+  If GetParent(hWnd) <> hMainWndGlobal Then Return FALSE
+  If (GetWindowLongW(hWnd, GWL_STYLE) And WS_CHILD) = 0 Then Return FALSE
+  Dim As WChar className(63)
+  GetClassNameW(hWnd, @className(0), 64)
+  Return (lstrcmpiW(@className(0), WStr("#32770")) = 0)
+End Function
+
+Sub DialogWinEventProc(ByVal hWinEventHook As HWINEVENTHOOK, ByVal dwEvent As DWORD, ByVal hWnd As HWND, ByVal idObject As LONG, ByVal idChild As LONG, ByVal idEventThread As DWORD, ByVal dwmsEventTime As DWORD)
+  If dwEvent = EVENT_OBJECT_SHOW AndAlso idObject = OBJID_WINDOW AndAlso bDarkModeActive Then
+    If GetWindowThreadProcessId(hWnd, NULL) <> GetWindowThreadProcessId(hMainWndGlobal, NULL) OrElse IsDockDialog(hWnd) OrElse _
+       GetPropW(GetParent(hWnd), WStr("OldDlgProc")) <> NULL Then
+      Dim As WChar className(63)
+      GetClassNameW(hWnd, @className(0), 64)
+      If lstrcmpiW(@className(0), WStr("#32770")) = 0 Then
+        HookDarkDialog(hWnd)
+      End If
+    End If
+  End If
+End Sub
+
 Function CBTProc(ByVal nCode As Integer, ByVal wParam As WPARAM, ByVal lParam As LPARAM) As LRESULT
   If nCode = HCBT_CREATEWND AndAlso bDarkModeActive Then
     Dim As HWND hWnd = Cast(HWND, wParam)
@@ -1022,30 +1113,102 @@ Function CBTProc(ByVal nCode As Integer, ByVal wParam As WPARAM, ByVal lParam As
     Dim As WChar className(63)
     GetClassNameW(hWnd, @className(0), 64)
     If lstrcmpiW(@className(0), WStr("#32770")) = 0 Then
-      If GetPropW(hWnd, WStr("OldDlgProc")) = NULL Then
-        RefreshTitleBarThemeColor(hWnd, TRUE)
-        Dim As WNDPROC oldProc = Cast(WNDPROC, SetWindowLongPtrW(hWnd, GWLP_WNDPROC, Cast(LONG_PTR, @DialogProcHook)))
-        If oldProc <> NULL Then
-          SetPropW(hWnd, WStr("OldDlgProc"), Cast(HANDLE, oldProc))
-        End If
-        EnumChildWindows(hWnd, Cast(WNDENUMPROC, @EnumDlgChildProc), 0)
-        SetTimer(hWnd, 1001, 20, NULL)
-      End If
+      HookDarkDialog(hWnd)
     End If
   End If
   Return CallNextHookEx(hHookCBT, nCode, wParam, lParam)
 End Function
 End Extern
 
+Function EnumRedarkenControlsProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
+  Dim As WChar className(63)
+  GetClassNameW(hWndChild, @className(0), 64)
+  If lstrcmpiW(@className(0), WStr("SysTreeView32")) = 0 Then DarkenTreeView(hWndChild)
+  If lstrcmpiW(@className(0), WStr("msctls_trackbar32")) = 0 Then DarkenTrackBar(hWndChild)
+  If lstrcmpiW(@className(0), WStr("ComboBox")) = 0 Then
+    DarkenComboBoxTheme(hWndChild)
+    InvalidateRect(hWndChild, NULL, TRUE)
+  End If
+  Return TRUE
+End Function
+
+Function EnumHookDockProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
+  If IsDockDialog(hWndChild) Then
+    If GetPropW(hWndChild, WStr("OldDlgProc")) <> NULL Then
+      EnumChildWindows(hWndChild, Cast(WNDENUMPROC, @EnumRedarkenControlsProc), 0)
+    Else
+      HookDarkDialog(hWndChild)
+    End If
+  End If
+  Return TRUE
+End Function
+
 Sub HookDialogs()
   If hHookCBT = NULL Then
     hHookCBT = SetWindowsHookExW(WH_CBT, Cast(HOOKPROC, @CBTProc), NULL, GetCurrentThreadId())
   End If
+  If hHookDlgEvent = NULL Then
+    hHookDlgEvent = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, hInstanceGlobal, Cast(WINEVENTPROC, @DialogWinEventProc), GetCurrentProcessId(), 0, WINEVENT_INCONTEXT)
+  End If
+  EnumChildWindows(hMainWndGlobal, Cast(WNDENUMPROC, @EnumHookDockProc), 0)
+End Sub
+
+Function EnumRestoreDarkControlsProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARAM) As WINBOOL
+  If GetPropW(hWndChild, WStr("DarkTvSaved")) <> NULL Then
+    SendMessageW(hWndChild, TVM_SETBKCOLOR, 0, Cast(LPARAM, GetPropW(hWndChild, WStr("DarkTvBk"))))
+    SendMessageW(hWndChild, TVM_SETTEXTCOLOR, 0, Cast(LPARAM, GetPropW(hWndChild, WStr("DarkTvText"))))
+    SendMessageW(hWndChild, TVM_SETLINECOLOR, 0, Cast(LPARAM, GetPropW(hWndChild, WStr("DarkTvLine"))))
+    If _AllowDarkModeForWindow Then
+      _AllowDarkModeForWindow(hWndChild, FALSE)
+    End If
+    If _SetWindowTheme Then
+      _SetWindowTheme(hWndChild, NULL, NULL)
+    End If
+    RemovePropW(hWndChild, WStr("DarkTvBk"))
+    RemovePropW(hWndChild, WStr("DarkTvText"))
+    RemovePropW(hWndChild, WStr("DarkTvLine"))
+    RemovePropW(hWndChild, WStr("DarkTvSaved"))
+    InvalidateRect(hWndChild, NULL, TRUE)
+  End If
+  If GetPropW(hWndChild, WStr("DarkTrackBar")) <> NULL Then
+    If _AllowDarkModeForWindow Then
+      _AllowDarkModeForWindow(hWndChild, FALSE)
+    End If
+    If _SetWindowTheme Then
+      _SetWindowTheme(hWndChild, NULL, NULL)
+    End If
+    RemovePropW(hWndChild, WStr("DarkTrackBar"))
+    InvalidateRect(hWndChild, NULL, TRUE)
+  End If
+  If GetPropW(hWndChild, WStr("DarkComboCfd")) <> NULL Then
+    If _AllowDarkModeForWindow Then
+      _AllowDarkModeForWindow(hWndChild, FALSE)
+    End If
+    If _SetWindowTheme Then
+      _SetWindowTheme(hWndChild, NULL, NULL)
+    End If
+    RemovePropW(hWndChild, WStr("DarkComboCfd"))
+    InvalidateRect(hWndChild, NULL, TRUE)
+  End If
+  Return TRUE
+End Function
+
+Function EnumRestoreDarkControlsTopProc stdcall(ByVal hWnd As HWND, ByVal lParam As LPARAM) As WINBOOL
+  EnumChildWindows(hWnd, Cast(WNDENUMPROC, @EnumRestoreDarkControlsProc), 0)
+  Return TRUE
+End Function
+
+Sub RestoreDarkControls()
+  EnumThreadWindows(GetCurrentThreadId(), Cast(WNDENUMPROC, @EnumRestoreDarkControlsTopProc), 0)
 End Sub
 
 Sub UnhookDialogs()
   If hHookCBT <> NULL Then
     UnhookWindowsHookEx(hHookCBT)
     hHookCBT = NULL
+  End If
+  If hHookDlgEvent <> NULL Then
+    UnhookWinEvent(hHookDlgEvent)
+    hHookDlgEvent = NULL
   End If
 End Sub

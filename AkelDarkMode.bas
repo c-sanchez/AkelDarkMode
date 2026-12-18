@@ -15,6 +15,7 @@
 #include once "Src\Button.bas"
 #include once "Src\ComboBox.bas"
 #include once "Src\Edit.bas"
+#include once "Src\HotKey.bas"
 #include once "Src\Header.bas"
 #include once "Src\ListView.bas"
 #include once "Src\Static.bas"
@@ -40,6 +41,9 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
   hMainWndGlobal = pd->hMainWnd
   hInstanceGlobal = pd->hInstanceDLL
 
+  Dim As HMODULE hSelf = NULL
+  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS Or GET_MODULE_HANDLE_EX_FLAG_PIN, Cast(LPCWSTR, hInstanceGlobal), @hSelf)
+
   InitDarkModeAPIs()
 
   If lpMainProcData <> NULL Then
@@ -48,6 +52,7 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
     UnhookPopupMenus()
     UnhookMainWindow(hMainWndGlobal)
     UnhookDialogs()
+    RestoreDarkControls()
     UnhookTabControl(TRUE)
     UnhookStatusBar(TRUE)
     UnhookToolbars(hMainWndGlobal, TRUE)

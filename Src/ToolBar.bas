@@ -160,6 +160,102 @@ Function ToolbarSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
   Return DefSubclassProc(hWnd, uMsg, wParam, lParam)
 End Function
 
+Function GetToolbarIconBgKey() As COLORREF
+  If (g_clrBg And 255) < &h20 Then Return &h202020
+  Return g_clrBg
+End Function
+
+Function GetToolbarIconRect(ByVal rcBtn As RECT, ByVal isDropdown As Boolean) As RECT
+  Dim As RECT rc = rcBtn
+  InflateRect(@rc, -2, -2)
+  If isDropdown Then rc.right -= 12
+  Return rc
+End Function
+
+Sub LightenDarkToolbarIcon(ByVal hDC As HDC, ByVal rcBtn As RECT, ByVal btnBg As COLORREF, ByVal finalBg As COLORREF, ByVal isDisabled As Boolean, ByVal isDropdown As Boolean)
+  Dim As RECT rc = GetToolbarIconRect(rcBtn, isDropdown)
+  Dim As Integer w = rc.right - rc.left
+  Dim As Integer h = rc.bottom - rc.top
+  If w <= 0 OrElse h <= 0 Then Exit Sub
+
+  Dim As HDC hdcMem = CreateCompatibleDC(hDC)
+  Dim As BITMAPINFO bmi
+  bmi.bmiHeader.biSize = SizeOf(BITMAPINFOHEADER)
+  bmi.bmiHeader.biWidth = w
+  bmi.bmiHeader.biHeight = -h
+  bmi.bmiHeader.biPlanes = 1
+  bmi.bmiHeader.biBitCount = 32
+  bmi.bmiHeader.biCompression = BI_RGB
+  Dim As Any Ptr pBits = NULL
+  Dim As HBITMAP hbm = CreateDIBSection(hDC, @bmi, DIB_RGB_COLORS, @pBits, NULL, 0)
+  If hdcMem = NULL OrElse hbm = NULL OrElse pBits = NULL Then
+    If hbm <> NULL Then DeleteObject(hbm)
+    If hdcMem <> NULL Then DeleteDC(hdcMem)
+    Exit Sub
+  End If
+  Dim As HBITMAP ohbm = Cast(HBITMAP, SelectObject(hdcMem, hbm))
+  BitBlt(hdcMem, 0, 0, w, h, hDC, rc.left, rc.top, SRCCOPY)
+  GdiFlush()
+
+  Dim As DWORD Ptr pxPtr = Cast(DWORD Ptr, pBits)
+  Dim As Integer iconBgR = btnBg And 255
+  Dim As Integer iconBgG = (btnBg Shr 8) And 255
+  Dim As Integer iconBgB = (btnBg Shr 16) And 255
+  Dim As Integer nonBgCount = 0
+  Dim As Integer darkCount = 0
+
+  For i As Integer = 0 To w * h - 1
+    Dim As DWORD c = pxPtr[i]
+    Dim As Integer r = (c Shr 16) And 255
+    Dim As Integer g = (c Shr 8) And 255
+    Dim As Integer b = c And 255
+    If Abs(r - iconBgR) + Abs(g - iconBgG) + Abs(b - iconBgB) > 24 Then
+      nonBgCount += 1
+      If (r * 30 + g * 59 + b * 11) \ 100 < 80 Then darkCount += 1
+    End If
+  Next i
+
+  Dim As Boolean isDarkIcon = (nonBgCount > 0 AndAlso darkCount * 2 >= nonBgCount)
+  If isDarkIcon Then
+    Dim As Integer target = IIf(isDisabled, &h80, &hD8)
+    For i As Integer = 0 To w * h - 1
+      Dim As DWORD c = pxPtr[i]
+      Dim As Integer r = (c Shr 16) And 255
+      Dim As Integer g = (c Shr 8) And 255
+      Dim As Integer b = c And 255
+      If Abs(r - iconBgR) + Abs(g - iconBgG) + Abs(b - iconBgB) > 24 Then
+        Dim As Integer maxC = IIf(r > g, IIf(r > b, r, b), IIf(g > b, g, b))
+        If maxC < target Then
+          Dim As Integer d = target - maxC
+          r = IIf(r + d > 255, 255, r + d)
+          g = IIf(g + d > 255, 255, g + d)
+          b = IIf(b + d > 255, 255, b + d)
+          pxPtr[i] = (Cast(DWORD, r) Shl 16) Or (Cast(DWORD, g) Shl 8) Or Cast(DWORD, b)
+        End If
+      End If
+    Next i
+  End If
+
+  If finalBg <> btnBg Then
+    Dim As DWORD finalPx = ((finalBg And 255) Shl 16) Or (finalBg And &hFF00) Or ((finalBg Shr 16) And 255)
+    For i As Integer = 0 To w * h - 1
+      Dim As DWORD c = pxPtr[i]
+      Dim As Integer r = (c Shr 16) And 255
+      Dim As Integer g = (c Shr 8) And 255
+      Dim As Integer b = c And 255
+      If Abs(r - iconBgR) + Abs(g - iconBgG) + Abs(b - iconBgB) <= 24 Then pxPtr[i] = finalPx
+    Next i
+  End If
+
+  If isDarkIcon OrElse finalBg <> btnBg Then
+    BitBlt(hDC, rc.left, rc.top, w, h, hdcMem, 0, 0, SRCCOPY)
+  End If
+
+  SelectObject(hdcMem, ohbm)
+  DeleteObject(hbm)
+  DeleteDC(hdcMem)
+End Sub
+
 Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
   If uMsg = WM_NCDESTROY Then
     RemovePropW(hWnd, WStr("DarkToolbarHooked"))
@@ -257,6 +353,14 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
               Dim As Boolean isHot = ((st And CDIS_HOT) <> 0)
 
               FillRect(ptbcd->nmcd.hdc, @ptbcd->nmcd.rc, g_hbrDark)
+              If isDisabled OrElse Not (isPressed OrElse isChecked OrElse isHot) Then
+                If GetToolbarIconBgKey() <> g_clrBg Then
+                  Dim As RECT rcKey = GetToolbarIconRect(ptbcd->nmcd.rc, isDropdown)
+                  Dim As HBRUSH hbrKey = CreateSolidBrush(GetToolbarIconBgKey())
+                  FillRect(ptbcd->nmcd.hdc, @rcKey, hbrKey)
+                  DeleteObject(hbrKey)
+                End If
+              End If
 
               If Not isDisabled AndAlso (isPressed OrElse isChecked OrElse isHot) Then
                 Dim As COLORREF btnBg = g_clrBtnHover
@@ -294,11 +398,7 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
               ptbcd->nStringBkMode = TRANSPARENT
               ptbcd->nHLStringBkMode = TRANSPARENT
 
-              Dim As LRESULT flags = TBCDRF_NOEDGES Or TBCDRF_NOBACKGROUND Or TBCDRF_NOETCHEDEFFECT Or TBCDRF_USECDCOLORS
-              If isDropdown Then
-                flags Or= CDRF_NOTIFYPOSTPAINT
-              End If
-              Return flags
+              Return TBCDRF_NOEDGES Or TBCDRF_NOBACKGROUND Or TBCDRF_NOETCHEDEFFECT Or TBCDRF_USECDCOLORS Or CDRF_NOTIFYPOSTPAINT
             End If
 
             If ptbcd->nmcd.dwDrawStage = CDDS_ITEMPOSTPAINT Then
@@ -321,8 +421,21 @@ Function ToolbarBGSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPa
                 End If
               End If
 
+              Dim As Integer idx = SendMessageW(pnmh->hwndFrom, TB_COMMANDTOINDEX, ptbcd->nmcd.dwItemSpec, 0)
+              Dim As TBBUTTON tbb
+              Dim As Boolean isDropdown = False
+              If idx >= 0 AndAlso SendMessageW(pnmh->hwndFrom, TB_GETBUTTON, idx, Cast(LPARAM, @tbb)) <> 0 Then
+                isDropdown = ((tbb.fsStyle And (BTNS_DROPDOWN Or BTNS_WHOLEDROPDOWN)) <> 0)
+              End If
+
+              If btnBg = g_clrBg Then
+                LightenDarkToolbarIcon(ptbcd->nmcd.hdc, ptbcd->nmcd.rc, GetToolbarIconBgKey(), g_clrBg, isDisabled, isDropdown)
+              Else
+                LightenDarkToolbarIcon(ptbcd->nmcd.hdc, ptbcd->nmcd.rc, btnBg, btnBg, isDisabled, isDropdown)
+              End If
+
               Dim As RECT rcArrow = ptbcd->nmcd.rc
-              If (rcArrow.right - rcArrow.left) > 16 Then
+              If isDropdown AndAlso (rcArrow.right - rcArrow.left) > 16 Then
                 rcArrow.left = rcArrow.right - 12
                 rcArrow.right -= 2
                 rcArrow.top += 2
