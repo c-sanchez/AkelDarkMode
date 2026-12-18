@@ -52,7 +52,7 @@ Sub Main Alias "Main" (ByVal pd As PLUGINDATA Ptr) Export
     UnhookPopupMenus()
     UnhookMainWindow(hMainWndGlobal)
     UnhookDialogs()
-    RestoreTreeViews()
+    RestoreDarkControls()
     UnhookTabControl(TRUE)
     UnhookStatusBar(TRUE)
     UnhookToolbars(hMainWndGlobal, TRUE)
