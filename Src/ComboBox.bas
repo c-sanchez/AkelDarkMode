@@ -1,3 +1,51 @@
+Sub DrawDarkListSelection(ByVal hWnd As HWND)
+  Dim As LONG lbStyle = GetWindowLongW(hWnd, GWL_STYLE)
+  If (lbStyle And (LBS_OWNERDRAWFIXED Or LBS_OWNERDRAWVARIABLE)) <> 0 Then Exit Sub
+
+  Dim As Integer itemCount = SendMessageW(hWnd, LB_GETCOUNT, 0, 0)
+  If itemCount <= 0 Then Exit Sub
+
+  Dim As RECT rcClient
+  GetClientRect(hWnd, @rcClient)
+  Dim As Boolean isMultiColumn = ((lbStyle And LBS_MULTICOLUMN) <> 0)
+
+  Dim As HDC hDC = GetDC(hWnd)
+  If hDC = NULL Then Exit Sub
+  Dim As HFONT hFont = Cast(HFONT, SendMessageW(hWnd, WM_GETFONT, 0, 0))
+  Dim As HFONT oldFont = NULL
+  If hFont Then oldFont = Cast(HFONT, SelectObject(hDC, hFont))
+  SetBkMode(hDC, TRANSPARENT)
+  SetTextColor(hDC, &hFFFFFF)
+  Dim As HBRUSH hbrSel = CreateSolidBrush(g_clrMenuHot)
+
+  Dim As Integer i = SendMessageW(hWnd, LB_GETTOPINDEX, 0, 0)
+  If i < 0 Then i = 0
+  Do While i < itemCount
+    Dim As RECT rcItem
+    If SendMessageW(hWnd, LB_GETITEMRECT, i, Cast(LPARAM, @rcItem)) = LB_ERR Then Exit Do
+    If isMultiColumn Then
+      If rcItem.left >= rcClient.right Then Exit Do
+    ElseIf rcItem.top >= rcClient.bottom Then
+      Exit Do
+    End If
+
+    If SendMessageW(hWnd, LB_GETSEL, i, 0) > 0 AndAlso SendMessageW(hWnd, LB_GETTEXTLEN, i, 0) < 512 Then
+      Dim As WChar textBuf(512)
+      textBuf(0) = 0
+      SendMessageW(hWnd, LB_GETTEXT, i, Cast(LPARAM, @textBuf(0)))
+      FillRect(hDC, @rcItem, hbrSel)
+      Dim As RECT rcText = rcItem
+      rcText.left += 2
+      DrawTextW(hDC, @textBuf(0), -1, @rcText, DT_LEFT Or DT_VCENTER Or DT_SINGLELINE Or DT_NOPREFIX Or DT_EXPANDTABS)
+    End If
+    i += 1
+  Loop
+
+  DeleteObject(hbrSel)
+  If oldFont Then SelectObject(hDC, oldFont)
+  ReleaseDC(hWnd, hDC)
+End Sub
+
 Function ListBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wParam As WPARAM, ByVal lParam As LPARAM, ByVal uIdSubclass As UINT_PTR, ByVal dwRefData As DWORD_PTR) As LRESULT
   If uMsg = WM_NCDESTROY Then
     RemoveWindowSubclass(hWnd, @ListBoxSubclassProc, uIdSubclass)
@@ -6,6 +54,12 @@ Function ListBoxSubclassProc(ByVal hWnd As HWND, ByVal uMsg As UINT, ByVal wPara
 
   If bDarkModeActive Then
     Select Case uMsg
+      Case WM_PAINT, WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_KEYDOWN, WM_CHAR, WM_TIMER, _
+           WM_VSCROLL, WM_HSCROLL, WM_MOUSEWHEEL, LB_SETCURSEL, LB_SETSEL, LB_SELECTSTRING
+        Dim As LRESULT lRes = DefSubclassProc(hWnd, uMsg, wParam, lParam)
+        DrawDarkListSelection(hWnd)
+        Return lRes
+
       Case WM_NCPAINT, WM_NCACTIVATE
         Dim As LRESULT lRes = DefSubclassProc(hWnd, uMsg, wParam, lParam)
         Dim As HDC hdc = GetWindowDC(hWnd)
