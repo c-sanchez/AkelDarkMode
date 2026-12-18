@@ -271,6 +271,20 @@ Function IsMessageBoxDialog(ByVal hWnd As HWND) As WINBOOL
   Return TRUE
 End Function
 
+Sub DarkenComboBoxTheme(ByVal hWndChild As HWND)
+  If _SetWindowTheme Then
+    If (GetWindowLongW(hWndChild, GWL_STYLE) And &h03) = CBS_DROPDOWNLIST Then
+      _SetWindowTheme(hWndChild, WStr("DarkMode_CFD"), NULL)
+      SetPropW(hWndChild, WStr("DarkComboCfd"), Cast(HANDLE, 1))
+    Else
+      _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
+    End If
+  End If
+  If _AllowDarkModeForWindow Then
+    _AllowDarkModeForWindow(hWndChild, TRUE)
+  End If
+End Sub
+
 Sub DarkenTrackBar(ByVal hWndChild As HWND)
   If _SetWindowTheme Then
     _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
@@ -388,16 +402,7 @@ Function EnumDlgChildProc stdcall(ByVal hWndChild As HWND, ByVal lParam As LPARA
   End If
 
   If lstrcmpiW(@className(0), WStr("ComboBox")) = 0 Then
-    If _SetWindowTheme Then
-      If (GetWindowLongW(hWndChild, GWL_STYLE) And &h03) = CBS_DROPDOWNLIST Then
-        _SetWindowTheme(hWndChild, WStr("DarkMode_CFD"), NULL)
-      Else
-        _SetWindowTheme(hWndChild, WStr("DarkMode_Explorer"), NULL)
-      End If
-    End If
-    If _AllowDarkModeForWindow Then
-      _AllowDarkModeForWindow(hWndChild, TRUE)
-    End If
+    DarkenComboBoxTheme(hWndChild)
     SetWindowSubclass(hWndChild, @ComboBoxSubclassProc, 108, 0)
   End If
 
@@ -1120,6 +1125,10 @@ Function EnumRedarkenControlsProc stdcall(ByVal hWndChild As HWND, ByVal lParam 
   GetClassNameW(hWndChild, @className(0), 64)
   If lstrcmpiW(@className(0), WStr("SysTreeView32")) = 0 Then DarkenTreeView(hWndChild)
   If lstrcmpiW(@className(0), WStr("msctls_trackbar32")) = 0 Then DarkenTrackBar(hWndChild)
+  If lstrcmpiW(@className(0), WStr("ComboBox")) = 0 Then
+    DarkenComboBoxTheme(hWndChild)
+    InvalidateRect(hWndChild, NULL, TRUE)
+  End If
   Return TRUE
 End Function
 
@@ -1169,6 +1178,16 @@ Function EnumRestoreDarkControlsProc stdcall(ByVal hWndChild As HWND, ByVal lPar
       _SetWindowTheme(hWndChild, NULL, NULL)
     End If
     RemovePropW(hWndChild, WStr("DarkTrackBar"))
+    InvalidateRect(hWndChild, NULL, TRUE)
+  End If
+  If GetPropW(hWndChild, WStr("DarkComboCfd")) <> NULL Then
+    If _AllowDarkModeForWindow Then
+      _AllowDarkModeForWindow(hWndChild, FALSE)
+    End If
+    If _SetWindowTheme Then
+      _SetWindowTheme(hWndChild, NULL, NULL)
+    End If
+    RemovePropW(hWndChild, WStr("DarkComboCfd"))
     InvalidateRect(hWndChild, NULL, TRUE)
   End If
   Return TRUE
